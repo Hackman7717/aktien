@@ -1,0 +1,36 @@
+name: Kurse aktualisieren
+on:
+  schedule: # Zeiten in UTC: nach Börsenschluss in Europa und in den USA, am Wochenende einmal für Krypto
+    - cron: '10 17 * * 1-5'
+    - cron: '45 21 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['tools/**', '.github/workflows/kurse.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency: kurse
+jobs:
+  kurse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kurse und Abschlüsse laden
+        run: node tools/fetch.js
+      - name: Speichern
+        id: speichern
+        run: |
+          git add data
+          if git diff --cached --quiet; then echo "Nichts Neues"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "Kurse vom $(date -u +%d.%m.%Y)"
+          git pull -q --rebase
+          git push
+          echo "neu=1" >> "$GITHUB_OUTPUT"
+      - name: Seite neu bauen
+        if: steps.speichern.outputs.neu
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+        env:
+          GH_TOKEN: ${{ github.token }}
