@@ -1,5 +1,5 @@
 // Immer zuerst das Netz, damit Kurse aktuell sind; ohne Netz der letzte Stand.
-const C = 'aktien-3', APP = ["./","calc.js","daten.js","depot.js","icon-180.png","icon-192.png","icon-512.png","kern.js","lightweight-charts.js","los.js","maerkte.js","manifest.webmanifest","start.js","style.css","vergleich.js","werkzeuge.js","wert.js","data/werte.json"];
+const C = 'aktien-3', APP = ["./","calc.js","chart.js","daten.js","depot.js","icon-180.png","icon-192.png","icon-512.png","kern.js","lightweight-charts.js","los.js","maerkte.js","manifest.webmanifest","start.js","style.css","vergleich.js","werkzeuge.js","wert.js","data/werte.json"];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(APP))); });
 self.addEventListener('activate', e => e.waitUntil(Promise.all([clients.claim(), caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('aktien-') && n !== C).map(n => caches.delete(n))))])));
 self.addEventListener('fetch', e => {

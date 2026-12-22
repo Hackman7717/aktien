@@ -1,5 +1,6 @@
 // Einzelner Wert: jede Unterebene hat genau eine Aufgabe
 VIEW.wert = (v, id) => {
+  if (at.sub === 'chart') return WERT.chart(v, at.x, id);
   const x = at.x, on = watched(x.s), inc = S.cmp.includes(x.s);
   v.innerHTML = `${x.k === 'csv' ? '' : `<a class="back" href="#maerkte/${x.k}">‹ ${KL[x.k][0]}</a>`}<div class="top"><div class="ti"><h1>${esc(x.n)}</h1><p class="note">${esc([x.s, KL[x.k][1], x.sec, x.land].filter((q, i, a) => q && a.indexOf(q) === i).join(' · '))}</p></div><div class="pr"><b>${pspan(x)}</b> ${dspan(x)}<p class="note">${x.live ? 'Live über CoinGecko, Tag = 24 Stunden' : 'Schluss ' + day(x.p.date)}</p></div>
   <div class="acts">${star(x, on)}<button data-act="cmp" data-s="${esc(x.s)}" aria-pressed="${inc}">${inc ? 'Im Vergleich' : 'Vergleichen'}</button><button data-act="alarm" data-s="${esc(x.s)}">Alarm</button>${hold(x) ? `<button data-act="pos" data-s="${esc(x.s)}">Ins Depot</button>` : ''}</div></div><div id="w"></div>`;
@@ -10,7 +11,7 @@ const bench = x => BY.get(x.k === 'csv' || x.s === '^GSPC' ? '^STOXX' : x.k === 
 
 WERT.uebersicht = (w, x, id) => {
   const p = x.p, m = x.sc.m, pos = clamp((price(x) - p.lo) / (p.hi - p.lo || 1), 0, 1), st = isStock(x), mine = S.pos.filter(q => q.s === x.s), n = S.note[x.s];
-  w.innerHTML = `<div class="two wide1"><section><div class="mini" id="mini"></div><div class="legend" id="mini-l"></div><a class="btn" href="${href(x.s, 'chart')}">Chart mit Indikatoren öffnen</a></section>
+  w.innerHTML = `<div class="two wide1"><section><div class="legend" id="mini-l"></div><div class="mini tap" id="mini"></div><a class="btn pri" href="${href(x.s, 'chart')}">Interaktiven Chart öffnen</a></section>
   <section><h2>Entwicklung</h2>${x.k === 'zins' ? '<p class="note">Relative Veränderung der Rendite, nicht in Prozentpunkten.</p>' : ''}${bars(PER.slice(1).filter(([k]) => ok(p[k])).map(([k, t]) => ({ n: t, v: p[k] })), ps)}</section></div>
   <section><h2>Spanne der letzten 52 Wochen</h2><div class="range"><i style="left:${pos * 100}%"></i></div><div class="ends"><span>Tief ${px(p.lo, x)}</span><span>Hoch ${px(p.hi, x)}</span></div></section>
   ${st ? sec('Bewertung', `<div class="sc1"><a class="big" href="${href(x.s, 'bewertung')}">${n0(x.sc.total)}<small> von 100, ${C.verdict(x.sc.total)}</small></a>${bars(x.sc.cats.filter(c => ok(c.p)).map(c => ({ n: c.n, v: c.p })), n0, 100)}</div>`, `<a href="${href(x.s, 'bewertung')}">So entsteht die Note</a>`) : ''}
@@ -18,61 +19,8 @@ WERT.uebersicht = (w, x, id) => {
   ${mine.length ? sec('In deinem Depot', mine.map(posRow).join(''), '<a href="#depot/positionen">Zum Depot</a>') : ''}
   ${n && (n.t || n.r) ? sec('Dein Urteil', `<p>${'★'.repeat(n.r || 0)} ${esc(n.t)}</p>`, `<a href="${href(x.s, 'notizen')}">Bearbeiten</a>`) : ''}
   ${sec(st ? 'Ähnliche Aktien' : 'Ähnliche Werte', ALL.filter(q => q !== x && q.k === x.k && q.sec === x.sec).sort((a, b) => (b.sc.m.cap || 0) * (b.eur || 0) - (a.sc.m.cap || 0) * (a.eur || 0)).slice(0, 5).map(q => row(q)).join('') || empty('Keine weiteren Werte in dieser Gruppe.'))}`;
-  withRows(id, [x.s], ([r]) => { const q = r.slice(Math.max(0, C.atOrBefore(r, C.startOf(r.at(-1).t, '1J')))); lineChart($('#mini'), [{ n: 'Kurs', c: 'c1', area: true, d: q.map(b => ({ t: b.t, v: b.c })) }], z => num(z, x), { legend: $('#mini-l') }); }, $('#mini'));
+  withRows(id, [x.s], ([r]) => { const q = r.slice(Math.max(0, C.atOrBefore(r, C.startOf(r.at(-1).t, '1J')))); lineChart($('#mini'), [{ n: 'Kurs', c: 'c1', area: true, d: q.map(b => ({ t: b.t, v: b.c })) }], z => num(z, x), { legend: $('#mini-l') }).subscribeClick(() => goTo(href(x.s, 'chart'))); }, $('#mini'));
 };
-
-// ---------- Chart
-const IND = { sma20: ['SMA 20', 'c4', 'Durchschnitt der letzten 20 Kerzen'], sma50: ['SMA 50', 'c1', 'Durchschnitt der letzten 50 Kerzen'], sma200: ['SMA 200', 'c2', 'Durchschnitt der letzten 200 Kerzen'], ema20: ['EMA 20', 'c5', 'Durchschnitt, der neue Kurse stärker gewichtet'], boll: ['Bollinger-Bänder', 'mute', 'Übliche Schwankungsbreite um den Durchschnitt'], vol: ['Volumen', '', 'Gehandelte Stücke'], rsi: ['RSI', 'c1', 'Über 70 gilt als überkauft, unter 30 als überverkauft'], macd: ['MACD', 'c1', 'Abstand zweier Durchschnitte, zeigt Trendwechsel'] };
-let ch = null, draft = null;
-WERT.chart = (w, x, id) => {
-  draft = null; const n = Object.values(S.ind).filter(Boolean).length;
-  w.innerHTML = `<div id="cw"><div class="bar tools">${seg('t-range', ['1M', '3M', '6M', 'YTD', '1J', '3J', '5J'].map(q => [q, q]), S.range)}<div class="g"><select id="t-tf" aria-label="Kerzendauer">${opts([['D', 'Tag'], ['W', 'Woche'], ['M', 'Monat']], S.tf)}</select><select id="t-type" aria-label="Darstellung">${opts([['candle', 'Kerzen'], ['line', 'Linie'], ['area', 'Fläche']], S.type)}</select><button id="t-ind">Indikatoren (${n})</button><button id="t-draw">Zeichnen${(S.draw[x.s] || []).length ? ` (${S.draw[x.s].length})` : ''}</button><button id="t-full" aria-pressed="false">Vollbild</button></div></div><p class="hint" id="hint" role="status"></p><div id="legend" class="legend"></div><div id="chart"></div></div>`;
-  let raw; const go = keep => { $('#chart').innerHTML = ''; if (raw) paint(raw, x, keep); };
-  withRows(id, [x.s], ([r]) => { raw = r; go(); }, $('#chart'));
-  const hint = () => { $('#hint').textContent = !draft ? '' : draft.k === 'level' ? 'Tippe im Chart auf den Kurs, den du markieren willst.' : draft.a ? 'Tippe auf den Endpunkt der Trendlinie.' : 'Tippe auf den Startpunkt der Trendlinie.'; };
-  const label = () => { $('#t-ind').textContent = `Indikatoren (${Object.values(S.ind).filter(Boolean).length})`; const k = (S.draw[x.s] || []).length; $('#t-draw').textContent = 'Zeichnen' + (k ? ` (${k})` : ''); };
-  WERT.redraw = () => { hint(); label(); go(true); }; WERT.hint = hint;
-  w.onchange = e => { if (e.target.id === 't-tf') { S.tf = e.target.value; save(); go(); } if (e.target.id === 't-type') { S.type = e.target.value; save(); go(true); } };
-  const fullscreen = on => { const c = $('#cw'); if (!c) return; c.classList.toggle('full', on); $('#t-full').textContent = on ? 'Schließen' : 'Vollbild'; $('#t-full').setAttribute('aria-pressed', on); document.body.classList.toggle('noscroll', on); ch?.api.applyOptions({ handleScroll: { vertTouchDrag: on } }); }, leave = () => fullscreen(false); addEventListener('popstate', leave); cleanup.push(() => removeEventListener('popstate', leave)); // Zurück schließt zuerst das Vollbild
-  const esck = e => { if (e.key === 'Escape') { if ($('#cw').classList.contains('full')) history.back(); if (draft) { draft = null; hint(); } } }; document.addEventListener('keydown', esck); cleanup.push(() => { document.removeEventListener('keydown', esck); document.body.classList.remove('noscroll'); });
-  w.onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.closest('#t-range')) { S.range = b.dataset.v; save(); $$('#t-range button').forEach(q => q.setAttribute('aria-pressed', q === b)); zoom(); }
-    if (b.id === 't-full') { if ($('#cw').classList.contains('full')) history.back(); else { history.pushState(null, '', location.href); fullscreen(true); } }
-    if (b.id === 't-ind') sheet('Indikatoren', Object.entries(IND).map(([k, q]) => `<label class="chk" for="i-${k}"><input type="checkbox" id="i-${k}" ${S.ind[k] ? 'checked' : ''}><span><b>${q[0]}</b><small>${q[2]}</small></span></label>`).join('') + `<label class="chk" for="i-log"><input type="checkbox" id="i-log" ${S.log ? 'checked' : ''}><span><b>Logarithmische Achse</b><small>Gleiche Prozentschritte sind gleich hoch</small></span></label>`, q => { q.onchange = ev => { const k = ev.target.id.slice(2); if (k === 'log') S.log = ev.target.checked; else S.ind[k] = ev.target.checked ? 1 : 0; save(); WERT.redraw(); }; });
-    if (b.id === 't-draw') { const D = S.draw[x.s] || []; sheet('Zeichnen', `<div class="stack"><button class="btn" data-d="trend">Trendlinie: zwei Punkte antippen</button><button class="btn" data-d="level">Kursmarke: einen Kurs antippen</button>${D.length ? '<button class="btn" data-d="undo">Letzte Zeichnung löschen</button><button class="btn" data-d="clear">Alle Zeichnungen löschen</button>' : ''}</div>`, q => { q.onclick = ev => { const k = ev.target.closest('[data-d]')?.dataset.d; if (!k) return; q.onclick = null; shut(); if (k === 'undo' || k === 'clear') { const o = [...D]; S.draw[x.s] = k === 'undo' ? D.slice(0, -1) : []; save(); WERT.redraw(); toast('Gelöscht', () => { S.draw[x.s] = o; save(); if (at.sub === 'chart' && at.x === x) WERT.redraw(); }); } else { draft = { k }; hint(); } }; }); }
-  };
-};
-function zoom() { if (!ch) return; const r = ch.rows, i = C.atOrBefore(r, C.startOf(r.at(-1).t, S.range)); ch.api.timeScale().setVisibleLogicalRange({ from: Math.max(0, i) - .5, to: r.length + 2 }); }
-function paint(raw, x, keep) {
-  const old = keep && ch && ch.s === x.s && ch.tf === S.tf ? ch.api.timeScale().getVisibleLogicalRange() : null; cleanup = cleanup.filter(f => f !== ch?.drop); ch?.drop?.(); ch = null;
-  const r = C.resample(raw, S.tf), c = r.map(q => q.c), up = css('up'), dn = css('down'), api = LC.createChart($('#chart'), { autoSize: true, handleScroll: { vertTouchDrag: $('#cw').classList.contains('full') }, layout: { background: { color: css('bg') }, textColor: css('mute'), fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, panes: { separatorColor: css('line') } }, grid: { vertLines: { visible: false }, horzLines: { color: css('line') } }, rightPriceScale: { borderColor: css('line') }, timeScale: { borderColor: css('line'), rightOffset: 4, minBarSpacing: .2 }, crosshair: { mode: 0 }, localization: { priceFormatter: n2, locale: 'de-DE', dateFormat: 'dd.MM.yyyy' } }), L = [];
-  let gone = false; const drop = () => { if (!gone) { gone = true; if (ch?.api === api) ch = null; api.remove(); } }; cleanup.push(drop);
-  const dg = digits(r.at(-1).c, x), pf = { type: 'custom', minMove: 10 ** -dg, formatter: q => N[dg].format(q) };
-  const ln = (d, color, pane = 0, o = {}) => { const s = api.addSeries(LC.LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...(pane ? {} : { priceFormat: pf }), ...o }, pane); s.setData(r.map((q, i) => d[i] === null ? { time: q.t } : { time: q.t, value: d[i] })); return s; };
-  const main = S.type === 'candle' ? api.addSeries(LC.CandlestickSeries, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: false, priceFormat: pf }) : S.type === 'line' ? api.addSeries(LC.LineSeries, { color: css('ink'), lineWidth: 2, priceFormat: pf }) : api.addSeries(LC.AreaSeries, { lineColor: css('c1'), lineWidth: 2, topColor: fade(css('c1'), .2), bottomColor: fade(css('c1'), .02), priceFormat: pf });
-  main.setData(r.map(q => S.type === 'candle' ? { time: q.t, open: q.o, high: q.h, low: q.l, close: q.c } : { time: q.t, value: q.c }));
-  const vol = S.ind.vol && r.some(q => q.v > 0); main.priceScale().applyOptions({ mode: S.log ? 1 : 0, scaleMargins: { top: .06, bottom: vol ? .2 : .06 } });
-  for (const [k, n] of [['sma20', 20], ['sma50', 50], ['sma200', 200]]) if (S.ind[k]) { const d = C.sma(c, n); ln(d, css(IND[k][1])); L.push([IND[k][0], IND[k][1], d]); }
-  if (S.ind.ema20) { const d = C.ema(c, 20); ln(d, css('c5')); L.push(['EMA 20', 'c5', d]); }
-  if (S.ind.boll) { const b = C.boll(c); ln(b.up, css('mute'), 0, { lineWidth: 1 }); ln(b.lo, css('mute'), 0, { lineWidth: 1 }); L.push(['Bollinger oben', 'mute', b.up], ['unten', 'mute', b.lo]); }
-  if (vol) { const s = api.addSeries(LC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false }); s.setData(r.map(q => ({ time: q.t, value: q.v, color: fade(q.c >= q.o ? up : dn, .4) }))); s.priceScale().applyOptions({ scaleMargins: { top: .84, bottom: 0 } }); }
-  let pane = 1;
-  if (S.ind.rsi) { const d = C.rsi(c), s = ln(d, css('c1'), pane++, { lastValueVisible: true, autoscaleInfoProvider: () => ({ priceRange: { minValue: 10, maxValue: 90 } }) }); for (const p of [70, 30]) s.createPriceLine({ price: p, color: css('mute'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' + p }); L.push(['RSI', 'c1', d]); }
-  if (S.ind.macd) { const m = C.macd(c), h = api.addSeries(LC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane); h.setData(r.map((q, i) => m.hist[i] === null ? { time: q.t } : { time: q.t, value: m.hist[i], color: fade(m.hist[i] >= 0 ? up : dn, .5) })); ln(m.macd, css('c1'), pane); ln(m.signal, css('c2'), pane); L.push(['MACD', 'c1', m.macd, 1], ['Signal', 'c2', m.signal, 1]); }
-  api.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3.4));
-  const snap = t => r[Math.max(0, C.atOrBefore(r, t))].t;
-  for (const d of S.draw[x.s] || []) if (d.k === 'level') main.createPriceLine({ price: d.p, color: css('act'), lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '' }); else { const a = snap(d.a[0]), b = snap(d.b[0]); if (a !== b) api.addSeries(LC.LineSeries, { color: css('act'), lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: pf, autoscaleInfoProvider: () => null }).setData([{ time: a, value: d.a[1] }, { time: b, value: d.b[1] }]); }
-  for (const a of S.al.filter(q => q.s === x.s)) main.createPriceLine({ price: a.v, color: css('mute'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Alarm' });
-  const f = q => ok(q) ? N[dg].format(q) : no, leg = i => { const q = r[i], e = i ? q.c / r[i - 1].c - 1 : null; $('#legend').innerHTML = `<b>${day(q.t)}</b> <span>E ${f(q.o)}</span><span>H ${f(q.h)}</span><span>T ${f(q.l)}</span><span>S ${f(q.c)}</span>${chg(e, ps2)} ${L.map(([n, k, d, own]) => `<span><i style="background:var(--${k})"></i>${n} ${n === 'RSI' ? n1(d[i]) : own ? num(d[i]) : f(d[i])}</span>`).join('')}`; };
-  leg(r.length - 1); api.subscribeCrosshairMove(e => { const i = e.time ? C.atOrBefore(r, e.time) : -1; leg(i < 0 ? r.length - 1 : i); });
-  api.subscribeClick(e => {
-    if (!draft || !e.point || e.paneIndex) return; const p = main.coordinateToPrice(e.point.y), t = e.time || r.at(-1).t; if (!(p > 0)) return; const D = S.draw[x.s] ??= [];
-    if (draft.k === 'level') D.push({ k: 'level', p: +p.toPrecision(7) }); else if (!draft.a) { draft.a = [t, p]; WERT.hint(); return; } else { if (draft.a[0] === t) return; D.push({ k: 'trend', ...(draft.a[0] < t ? { a: draft.a, b: [t, p] } : { a: [t, p], b: draft.a }) }); }
-    draft = null; save(); WERT.redraw();
-  });
-  ch = { api, rows: r, tf: S.tf, s: x.s, drop }; old ? api.timeScale().setVisibleLogicalRange(old) : zoom();
-}
 
 // ---------- Signale
 const SIG = {

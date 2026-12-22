@@ -31,7 +31,7 @@ const PER = [['d', 'Tag'], ['w1', '1 Woche'], ['m1', '1 Monat'], ['m3', '3 Monat
 // ---------- Zustand
 const KEY = 'aktien-app', uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const FILTER = { land: '', sec: '', min: '', pe: '', dy: '', gr: '', lev: '' };
-const START = { v: 2, lists: [{ n: 'Favoriten', s: ['SAP.DE', 'ALV.DE', 'AAPL', 'MSFT', 'NVDA', 'EUNL.DE', 'GC=F', 'BTC-EUR'] }], li: 0, cmp: [], puls: ['^GDAXI', '^STOXX50E', '^GSPC', '^NDX', 'GC=F', 'BZ=F', 'EURUSD=X', 'BTC-EUR'], cr: '1J', cd: true, w: {}, type: 'candle', tf: 'D', range: '1J', log: false, ind: { sma50: 1, sma200: 1, vol: 1 }, draw: {}, val: {}, note: {}, f: FILTER, sort: {}, pos: [], al: [], rec: [], theme: '', live: true, mp: 'd', plan: { s: 'EUNL.DE', rate: 100, once: 0, y: 5 }, zz: { start: 1000, rate: 100, r: 6, y: 20 }, pg: { depot: 10000, risk: 1, kauf: 100, stop: 90 }, wr: { v: 100, a: 'EUR', b: 'USD' } };
+const START = { v: 2, lists: [{ n: 'Favoriten', s: ['SAP.DE', 'ALV.DE', 'AAPL', 'MSFT', 'NVDA', 'EUNL.DE', 'GC=F', 'BTC-EUR'] }], li: 0, cmp: [], puls: ['^GDAXI', '^STOXX50E', '^GSPC', '^NDX', 'GC=F', 'BZ=F', 'EURUSD=X', 'BTC-EUR'], cr: '1J', cd: true, w: {}, type: 'candle', itv: 'A', tip: false, range: '1J', log: false, ind: { sma50: 1, sma200: 1, vol: 1 }, draw: {}, val: {}, note: {}, f: FILTER, sort: {}, pos: [], al: [], rec: [], theme: '', live: true, mp: 'd', plan: { s: 'EUNL.DE', rate: 100, once: 0, y: 5 }, zz: { start: 1000, rate: 100, r: 6, y: 20 }, pg: { depot: 10000, risk: 1, kauf: 100, stop: 90 }, wr: { v: 100, a: 'EUR', b: 'USD' } };
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o), DAY = /^\d{4}-\d\d-\d\d$/;
 // Gespeicherten oder importierten Stand übernehmen, auch aus Version 1. Jedes Feld wird geprüft, denn eine Sicherung kann beschädigt oder fremd sein.
@@ -41,10 +41,10 @@ function adopt(o) {
   const s = structuredClone(START); if (!isObj(o)) return s; const point = p => Array.isArray(p) && DAY.test(p[0]) && ok(p[1]);
   s.lists = (Array.isArray(o.lists) ? o.lists : Array.isArray(o.watch) ? [{ n: 'Favoriten', s: o.watch }] : s.lists).filter(isObj).map(l => ({ n: str(l.n, 30) || 'Liste', s: syms(l.s) })); if (!s.lists.length) s.lists = structuredClone(START.lists);
   s.li = clamp(o.li | 0, 0, s.lists.length - 1); s.cmp = syms(o.cmp, 6); s.rec = syms(o.rec, 12); s.puls = Array.isArray(o.puls) ? syms(o.puls, 12) : s.puls;
-  s.cr = one(o.cr, ['3M', '6M', 'YTD', '1J', '3J', '5J'], s.cr); s.range = one(o.range, ['1M', '3M', '6M', 'YTD', '1J', '3J', '5J'], s.range); s.type = one(o.type, ['candle', 'line', 'area'], s.type); s.tf = one(o.tf, ['D', 'W', 'M'], s.tf); s.mp = one(o.mp, ['d', 'w1', 'm1', 'ytd', 'y1'], s.mp); s.theme = one(o.theme, ['', 'light', 'dark'], '');
-  for (const k of ['cd', 'log', 'live']) if (typeof o[k] === 'boolean') s[k] = o[k];
+  s.cr = one(o.cr, ['3M', '6M', 'YTD', '1J', '3J', '5J'], s.cr); s.range = one(o.range, ['1M', '3M', '6M', 'YTD', '1J', '3J', '5J'], s.range); s.type = one(o.type, ['candle', 'bar', 'line', 'area'], s.type); s.itv = one(o.itv, ['A', 'D', 'W', 'M'], s.itv); s.mp = one(o.mp, ['d', 'w1', 'm1', 'ytd', 'y1'], s.mp); s.theme = one(o.theme, ['', 'light', 'dark'], '');
+  for (const k of ['cd', 'log', 'live', 'tip']) if (typeof o[k] === 'boolean') s[k] = o[k];
   s.w = map(o.w, (v, k) => C.CATS.some(c => c.k === k) && ok(v) ? clamp(v, 0, 50) : undefined); if (isObj(o.ind)) s.ind = map(o.ind, v => v ? 1 : 0);
-  s.draw = map(o.draw, v => Array.isArray(v) ? v.filter(d => isObj(d) && (d.k === 'level' ? ok(d.p) : d.k === 'trend' && point(d.a) && point(d.b))).slice(0, 60) : undefined);
+  s.draw = map(o.draw, v => Array.isArray(v) ? v.filter(d => isObj(d) && (d.k === 'level' ? ok(d.p) : (d.k === 'trend' || d.k === 'fib') && point(d.a) && point(d.b))).slice(0, 60) : undefined);
   s.val = map(o.val, v => isObj(v) ? { base: v.base === 'eps' ? 'eps' : 'fcf', ...map(v, (q, k) => ['fcf', 'eps', 'g', 'r', 'tg', 'pe'].includes(k) && ok(q) ? q : undefined) } : undefined);
   s.note = map(o.note, v => isObj(v) ? { r: clamp(v.r | 0, 0, 5), t: str(v.t, 20000), d: DAY.test(v.d) ? v.d : '' } : undefined);
   if (o.v && isObj(o.f)) { s.f = map({ ...FILTER, ...o.f }, v => typeof v === 'string' ? str(v) : ok(v) ? v : ''); s.sort = map(o.sort, (v, k) => k === 'wl' ? str(v) || undefined : Array.isArray(v) && typeof v[0] === 'string' && (v[1] === 1 || v[1] === -1) ? [v[0], v[1]] : undefined); }
@@ -135,12 +135,12 @@ function route() {
   const subs = TAB[tab].sub; return { tab, subs, sub: subs && (subs.some(s => s[0] === a) ? a : mem.get(KEY + '-sub')?.[tab] && subs.some(s => s[0] === mem.get(KEY + '-sub')[tab]) ? mem.get(KEY + '-sub')[tab] : subs[0][0]) };
 }
 function tabs() { const active = at.tab === 'wert' ? 'maerkte' : at.tab; $('#tabs').innerHTML = Object.entries(TAB).map(([t, v]) => `<a href="#${t}"${t === active ? ' aria-current="page"' : ''}>${svg(ICON[t])}<span>${v.n}</span>${t === 'depot' && hits().length ? `<em aria-label="${hits().length} Alarme ausgelöst">${hits().length}</em>` : ''}</a>`).join(''); }
-let key = '', ahead = false; const seen = new Map(); // Scrollstand je Ansicht, damit Zurück an der alten Stelle landet
+let key = '', came = '', ahead = false; const seen = new Map(); // Scrollstand je Ansicht, damit Zurück an der alten Stelle landet
 history.scrollRestoration = 'manual'; addEventListener('scroll', () => { if (key) seen.set(location.hash, scrollY); }, { passive: true });
 const goTo = h => { ahead = true; location.hash = h; };
-document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; ahead = a.getAttribute('href') !== location.hash; if (a.closest('#sub')) { e.preventDefault(); if (ahead) location.replace(a.getAttribute('href')); } }); // Unterebenen füllen den Verlauf nicht
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; ahead = a.getAttribute('href') !== location.hash; if (a.closest('#sub') && !/\/chart$/.test(a.getAttribute('href'))) { e.preventDefault(); if (ahead) location.replace(a.getAttribute('href')); } }); // Unterebenen füllen den Verlauf nicht, nur der Vollbild-Chart: Zurück schließt ihn
 function render(keep) {
-  const id = ++run; cleanup.forEach(f => { try { f(); } catch { /* schon entfernt */ } }); cleanup = []; at = route(); const y = scrollY, k = [at.tab, at.x?.s, at.sub].join('/'), moved = k !== key; key = k;
+  const id = ++run; cleanup.forEach(f => { try { f(); } catch { /* schon entfernt */ } }); cleanup = []; at = route(); const y = scrollY, k = [at.tab, at.x?.s, at.sub].join('/'), moved = k !== key; if (moved) came = key; key = k;
   tabs();
   const sub = $('#sub'); sub.hidden = !at.subs;
   if (at.subs) { const left = moved ? null : sub.scrollLeft; sub.innerHTML = at.subs.map(([v, n]) => `<a href="${at.x ? href(at.x.s, v) : `#${at.tab}/${v}`}"${v === at.sub ? ' aria-current="page"' : ''}>${n}</a>`).join(''); const cur = sub.querySelector('[aria-current]'); sub.scrollLeft = left ?? cur.offsetLeft - sub.clientWidth / 2 + cur.offsetWidth / 2; }
