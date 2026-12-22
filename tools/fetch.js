@@ -77,7 +77,8 @@ async function funda(s) {
         rec.f = f;
       }
       by.set(it.s, rec);
-      fs.writeFileSync(path.join(D, 'p', nameOf(it.s) + '.csv'), 'date,open,high,low,close,adjclose,volume\n' + rows.map(r => [r.t, ...[r.o, r.h, r.l, r.c, r.a].map(r4), r.v].join(',')).join('\n') + '\n');
+      // Bereinigte Kurse gröber runden: die letzte Stelle schwankt in der Quelle und würde täglich alle Zeilen ändern.
+      fs.writeFileSync(path.join(D, 'p', nameOf(it.s) + '.csv'), 'date,open,high,low,close,adjclose,volume\n' + rows.map(r => [r.t, ...[r.o, r.h, r.l, r.c].map(r4), r.a === r.c ? r4(r.a) : +r.a.toPrecision(5), r.v].join(',')).join('\n') + '\n');
       process.stdout.write(it.s + ' ');
     } catch (e) { bad++; err.push(it.s + ': ' + e.message.slice(0, 160)); }
     await sleep(300);
