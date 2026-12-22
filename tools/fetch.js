@@ -51,6 +51,8 @@ async function weekly(s, k, tz) {
   // Alte Reihen enthalten Fehlticks: ein Kurs, der weit neben dem Mittel seiner Nachbarn liegt, fliegt raus. Krypto und Zinsen springen wirklich so stark.
   return r.filter((x, i) => { if (k === 'krypto' || k === 'zins') return true; const n = C.median(r.slice(Math.max(0, i - 5), i + 6).map(z => z[1][3])), v = x[1][3] / n; return v > .45 && v < 2.2; }).map(([t, v]) => [t, ...[v[0], Math.min(v[1], v[3] * 2.5), Math.max(v[2], v[3] * .4), v[3]].map(z => +z.toPrecision(5))].join(','));
 }
+// Die Quelle zählt hier andere Stücke, als an der Börse gehandelt werden: Berkshire in A-Aktien (1 A = 1500 B), PDD in Stammaktien (4 je gehandeltem Zertifikat).
+const JE = { 'BRK-B': 1500, PDD: .25 };
 async function funda(s) {
   const T = [...[...Object.values(F), ...X].flatMap(k => ['annual' + k, 'trailing' + k, 'quarterly' + k]), ...Object.values(BAL).flatMap(k => ['annual' + k, 'quarterly' + k])];
   const j = await get(`${B}/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(s)}?type=${T.join(',')}&period1=1577836800&period2=${Math.floor(Date.now() / 1e3)}`), o = {};
@@ -66,7 +68,7 @@ async function funda(s) {
   for (const [k, n] of Object.entries(F)) { const t = last('trailing' + n); f.t[k] = t && (!L.d || t.d >= L.d) ? t.v : L[k] ?? null; }
   f.asof = [last('trailing' + F.ni)?.d, L.d].filter(Boolean).sort().pop();
   for (const [k, n] of Object.entries(BAL)) { const a = last('annual' + n), q = last('quarterly' + n), x = !a || q && q.d >= a.d && !(k === 'debt' && q.v < .5 * a.v) ? q : a; // verkürzte Quartalsberichte nennen oft nur einen Teil der Schulden
-    if (k === 'sh') f.sh = x?.v ?? null; else f.b[k] = x?.v ?? null; }
+    if (k === 'sh') f.sh = x?.v ? x.v * (JE[s] || 1) : null; else f.b[k] = x?.v ?? null; }
   // Bis zu fünf Quartale, soweit gemeldet.
   const Q = {}; for (const [k, n] of Object.entries(F)) if (k !== 'ebitda') for (const x of o['quarterly' + n] || []) (Q[x.d] ??= { d: x.d })[k] = x.v;
   f.q = Object.values(Q).filter(x => C.num(x.rev) || C.num(x.ni)).sort((a, b) => a.d < b.d ? -1 : 1).slice(-5);

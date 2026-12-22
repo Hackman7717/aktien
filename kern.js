@@ -33,12 +33,17 @@ const PER = [['d', 'Tag'], ['w1', '1 Woche'], ['m1', '1 Monat'], ['m3', '3 Monat
 // ---------- Zustand
 const KEY = 'aktien-app', uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const FILTER = { land: '', sec: '', min: '', pe: '', dy: '', gr: '', lev: '' };
-const START = { v: 2, lists: [{ n: 'Favoriten', s: ['SAP.DE', 'ALV.DE', 'AAPL', 'MSFT', 'NVDA', 'EUNL.DE', 'GC=F', 'BTC-EUR'] }], li: 0, cmp: [], puls: ['^GDAXI', '^STOXX50E', '^GSPC', '^NDX', 'GC=F', 'BZ=F', 'EURUSD=X', 'BTC-EUR'], cr: '1J', cd: true, w: {}, type: 'candle', itv: 'A', tip: false, ev: true, range: '1J', log: false, ind: { sma50: 1, sma200: 1, vol: 1 }, draw: {}, val: {}, note: {}, f: FILTER, sort: {}, pos: [], al: [], rec: [], theme: '', live: true, bak: '', bakN: 0, mp: 'd', plan: { s: 'EUNL.DE', rate: 100, once: 0, y: 5 }, zz: { start: 1000, rate: 100, r: 6, y: 20 }, pg: { depot: 10000, risk: 1, kauf: 100, stop: 90 }, wr: { v: 100, a: 'EUR', b: 'USD' } };
+const START = { v: 2, lists: [{ n: 'Favoriten', s: ['SAP.DE', 'ALV.DE', 'AAPL', 'MSFT', 'NVDA', 'EUNL.DE', 'GC=F', 'BTC-EUR'] }], li: 0, cmp: [], puls: ['^GDAXI', '^STOXX50E', '^GSPC', '^NDX', 'GC=F', 'BZ=F', 'EURUSD=X', 'BTC-EUR'], cr: '1J', cd: true, w: {}, type: 'candle', itv: 'A', tip: false, ev: true, range: '1J', log: false, ind: { sma50: 1, sma200: 1, vol: 1 }, draw: {}, val: {}, note: {}, f: FILTER, sort: {}, pos: [], al: [], rec: [], theme: '', mk: {}, mv: [], mt: [], st: [], len: { sma20: 20, sma50: 50, sma200: 200, ema20: 20, boll: 20, rsi: 14 }, live: true, bak: '', bakN: 0, mp: 'd', plan: { s: 'EUNL.DE', rate: 100, once: 0, y: 5 }, zz: { start: 1000, rate: 100, r: 6, y: 20 }, pg: { depot: 10000, risk: 1, kauf: 100, stop: 90 }, wr: { v: 100, a: 'EUR', b: 'USD' } };
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o), DAY = /^\d{4}-\d\d-\d\d$/;
 // Gespeicherten oder importierten Stand übernehmen, auch aus Version 1. Jedes Feld wird geprüft, denn eine Sicherung kann beschädigt oder fremd sein.
 const str = (v, n = 40) => typeof v === 'string' ? v.slice(0, n) : '', syms = (a, n = 400) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string'))].slice(0, n) : [], one = (v, a, d) => a.includes(v) ? v : d, map = (o, f) => { const r = {}; if (isObj(o)) for (const [k, v] of Object.entries(o)) { const q = f(v, k); if (q !== undefined && k !== '__proto__') r[k] = q; } return r; };
 const nums = (d, o) => map(d, (v, k) => typeof v === 'number' ? (ok(o?.[k]) ? o[k] : v) : typeof o?.[k] === 'string' ? str(o[k]) : v);
+// Einstellungen einer Marktliste prüfen. Welche Spalten es gibt, weiß erst maerkte.js und siebt dort noch einmal.
+function adoptLook(o) {
+  if (!isObj(o)) return; const f = isObj(o.f) ? o.f : {}, lim = q => ok(q) ? q : null, r = { m: one(o.m, ['', 'L', 'T'], ''), d: o.d === true, g: one(o.g, ['', 'sec', 'land'], ''), p: o.p !== false, f: { sec: syms(f.sec, 60), land: syms(f.land, 60), w: f.w === true, r: map(f.r, q => Array.isArray(q) && (ok(q[0]) || ok(q[1])) ? [lim(q[0]), lim(q[1])] : undefined) } };
+  if (Array.isArray(o.c) && o.c.length) r.c = syms(o.c, 40); if (Array.isArray(o.s) && typeof o.s[0] === 'string') r.s = [o.s[0], o.s[1] === 1 ? 1 : -1]; return r;
+}
 function adopt(o) {
   const s = structuredClone(START); if (!isObj(o)) return s; const point = p => Array.isArray(p) && DAY.test(p[0]) && ok(p[1]);
   s.lists = (Array.isArray(o.lists) ? o.lists : Array.isArray(o.watch) ? [{ n: 'Favoriten', s: o.watch }] : s.lists).filter(isObj).map(l => ({ n: str(l.n, 30) || 'Liste', s: syms(l.s) })); if (!s.lists.length) s.lists = structuredClone(START.lists);
@@ -51,6 +56,12 @@ function adopt(o) {
   s.val = map(o.val, v => isObj(v) ? { base: v.base === 'eps' ? 'eps' : 'fcf', ...map(v, (q, k) => ['fcf', 'eps', 'g', 'r', 'tg', 'pe'].includes(k) && ok(q) ? q : undefined) } : undefined);
   s.note = map(o.note, v => isObj(v) ? { r: clamp(v.r | 0, 0, 5), t: str(v.t, 20000), d: DAY.test(v.d) ? v.d : '' } : undefined);
   if (o.v && isObj(o.f)) { s.f = map({ ...FILTER, ...o.f }, v => typeof v === 'string' ? str(v) : ok(v) ? v : ''); s.sort = map(o.sort, (v, k) => k === 'wl' ? str(v) || undefined : Array.isArray(v) && typeof v[0] === 'string' && (v[1] === 1 || v[1] === -1) ? [v[0], v[1]] : undefined); }
+  s.mk = map(o.mk, (v, k) => KL[k] ? adoptLook(v) : undefined); s.mv = (Array.isArray(o.mv) ? o.mv : []).filter(q => isObj(q) && KL[q.k] && str(q.n, 30) && Array.isArray(q.c) && Array.isArray(q.s)).slice(0, 40).map(q => ({ ...adoptLook(q), n: str(q.n, 30), k: q.k })).filter(q => q.c && q.s);
+  s.mt = syms(o.mt, 12); s.st = syms(o.st, 12); s.len = map(START.len, (v, k) => ok(o.len?.[k]) ? clamp(Math.round(o.len[k]), 2, 400) : v);
+  if (o.v && !o.mk && isObj(o.f)) { // Filter aus der Zeit vor den eigenen Ansichten mitnehmen
+    const q = s.f, r = {}; for (const [a, b, i] of [['min', 'score', 0], ['pe', 'pe', 1], ['dy', 'dy', 0], ['gr', 'gr', 0], ['lev', 'lev', 1]]) if (ok(q[a])) { r[b] = [null, null]; r[b][i] = q[a]; }
+    if (Object.keys(r).length || q.sec || q.land) s.mk.aktie = adoptLook({ f: { r, sec: q.sec ? [q.sec] : [], land: q.land ? [q.land] : [] } }); for (const k of ['min', 'pe', 'dy', 'gr', 'lev', 'sec', 'land']) s.f[k] = '';
+  }
   s.pos = (Array.isArray(o.pos) ? o.pos : []).filter(p => isObj(p) && typeof p.s === 'string' && ok(p.n) && p.n > 0 && ok(p.p) && p.p >= 0).map(p => ({ id: str(p.id) || uid(), s: p.s, n: p.n, p: p.p, d: DAY.test(p.d) ? p.d : '' }));
   s.al = (Array.isArray(o.al) ? o.al : []).filter(a => isObj(a) && typeof a.s === 'string' && ok(a.v)).map(a => ({ id: str(a.id) || uid(), s: a.s, o: a.o === '<' ? '<' : '>', v: a.v }));
   for (const k of ['plan', 'zz', 'pg', 'wr']) s[k] = nums(START[k], o[k]); return s;
@@ -146,7 +157,7 @@ function route() {
   let h = location.hash.slice(1).split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } }), [tab, a, b] = h;
   if (tab === 'wert' && BY.has(a)) { const sub = SUBW(BY.get(a)); return { tab, x: BY.get(a), sub: sub.some(s => s[0] === b) ? b : 'uebersicht', subs: sub }; }
   if (tab === 'mehr') return { tab }; if (!TAB[tab]) return { tab: 'start' };
-  const subs = TAB[tab].sub; return { tab, subs, sub: subs && (subs.some(s => s[0] === a) ? a : mem.get(KEY + '-sub')?.[tab] && subs.some(s => s[0] === mem.get(KEY + '-sub')[tab]) ? mem.get(KEY + '-sub')[tab] : subs[0][0]) };
+  let subs = TAB[tab].sub; if (tab === 'maerkte' && S.mt.length) { const all = subs; subs = S.mt.map(q => all.find(z => z[0] === q)).filter(Boolean); const x = !subs.some(z => z[0] === a) && all.find(z => z[0] === a); if (x) subs = [...subs, x]; if (!subs.length) subs = all; } return { tab, subs, sub: subs && (subs.some(s => s[0] === a) ? a : mem.get(KEY + '-sub')?.[tab] && subs.some(s => s[0] === mem.get(KEY + '-sub')[tab]) ? mem.get(KEY + '-sub')[tab] : subs[0][0]) };
 }
 function tabs() { const active = at.tab === 'wert' ? 'maerkte' : at.tab; $('#tabs').innerHTML = Object.entries(TAB).map(([t, v]) => `<a href="#${t}"${t === active ? ' aria-current="page"' : ''}>${svg(ICON[t])}<span>${v.n}</span>${t === 'depot' && hits().length ? `<em aria-label="${hits().length} Alarme ausgelöst">${hits().length}</em>` : ''}</a>`).join(''); }
 let key = '', came = '', ahead = false; const seen = new Map(); // Scrollstand je Ansicht, damit Zurück an der alten Stelle landet

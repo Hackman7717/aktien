@@ -38,6 +38,7 @@ const setTheme = () => { if (S.theme) document.documentElement.dataset.theme = S
 VIEW.mehr = v => {
   v.innerHTML = `<h1>Einstellungen</h1>
   ${sec('Darstellung', seg('e-t', [['', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']], S.theme))}
+  ${sec('Aufbau der App', `<p class="note">Spalten, Filter und eigene Ansichten stellst du direkt in der jeweiligen Liste unter „Anpassen“ ein.</p><div class="g"><button class="btn" id="e-s">Überblick ordnen</button><button class="btn" id="e-m">Bereiche in Märkte ordnen</button></div>`)}
   ${sec('Live-Kurse', `<label class="chk" for="e-l"><input type="checkbox" id="e-l" ${S.live ? 'checked' : ''}><span><b>Krypto live laden</b><small>Fragt jede Minute CoinGecko ab. Der Dienst sieht dabei deine IP-Adresse, aber nicht dein Depot.</small></span></label>`)}
   ${sec('Sicherung', `<p class="note">Watchlists, Depot, Alarme und Notizen liegen nur auf diesem Gerät. Sichere sie ab und zu als Datei, zum Beispiel in „Dateien“ auf dem iPhone.</p><div class="g"><button class="btn" id="e-x">Sicherung speichern</button><button class="btn" id="e-i">Sicherung einspielen</button></div><input type="file" id="e-f" accept=".json,application/json" hidden>`)}
   ${sec('Eigene Kursdaten', `<p class="note">CSV-Datei mit den Spalten Datum und Schlusskurs, zum Beispiel aus deinem Broker.</p><div class="g"><button class="btn" id="e-c">CSV importieren</button></div><input type="file" id="e-cf" accept=".csv,.txt,text/csv" hidden>${ALL.filter(x => x.k === 'csv').map(x => row(x, null, `<button class="ib" data-csv="${esc(x.s)}" aria-label="${esc(x.n)} löschen">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`)).join('')}`)}
@@ -46,6 +47,7 @@ VIEW.mehr = v => {
   v.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.closest('#e-t')) { S.theme = b.dataset.v; save(); setTheme(); render(true); }
+    if (b.id === 'e-s') startSheet(); if (b.id === 'e-m') subsSheet();
     if (b.id === 'e-x') {
       const f = new File([JSON.stringify({ app: KEY, d: today(), state: S, csv: own }, null, 1)], `aktien-app-${today()}.json`, { type: 'application/json' });
       if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ files: [f] }); S.bak = today(); save(); } catch (x) { if (x.name !== 'AbortError') toast('Teilen hat nicht geklappt.'); } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); S.bak = today(); save(); toast('Sicherung gespeichert'); }
