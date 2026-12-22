@@ -2,76 +2,46 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aktien bewerten und vergleichen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aktien-App</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Aktien">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<script>try { const t = JSON.parse(localStorage['aktien-app'] || '{}').theme; if (t) document.documentElement.dataset.theme = t; } catch { }</script>
 </head>
 <body>
 <header>
-  <h1>Aktien</h1>
-  <nav aria-label="Ansichten">
-    <a href="#chart">Chart</a><a href="#bewertung">Bewertung</a><a href="#vergleich">Vergleich</a><a href="#screener">Screener</a>
-  </nav>
+  <a class="logo" href="#start" aria-label="Zum Überblick"><img src="icon-192.png" alt="" width="30" height="30"></a>
+  <nav id="tabs" aria-label="Bereiche"></nav>
   <div class="find">
-    <input id="q" type="search" placeholder="Aktie suchen" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hits" aria-label="Aktie suchen">
+    <input id="q" type="search" placeholder="Aktie, ETF, Gold, Bitcoin" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-label="Wert suchen">
     <div id="hits" role="listbox" hidden></div>
   </div>
-  <claude-header></claude-header>
+  <a class="ib" href="#mehr" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></a>
 </header>
-<div id="app">
-  <main>
-    <p id="load">Kursdaten werden geladen …</p>
-    <div id="head" hidden></div>
-
-    <section id="v-chart" hidden>
-      <div class="bar" id="tools"></div>
-      <div id="chartbox"><div id="chart"></div><div id="legend"></div></div>
-      <p class="note" id="drawhint" role="status"></p>
-      <div id="facts"></div>
-    </section>
-
-    <section id="v-bewertung" hidden>
-      <div id="score"></div>
-      <div id="fair"></div>
-      <div id="hist"></div>
-      <div id="own"></div>
-    </section>
-
-    <section id="v-vergleich" hidden>
-      <h2>Aktien vergleichen</h2>
-      <div class="bar" id="cmpbar"></div>
-      <div id="cmpchart"></div>
-      <div id="cmptab"></div>
-      <div id="cmpcorr"></div>
-    </section>
-
-    <section id="v-screener" hidden>
-      <h2>Screener</h2>
-      <div class="bar" id="filters"></div>
-      <p class="note" id="count" role="status"></p>
-      <div class="scroll"><table id="scr"></table></div>
-    </section>
-  </main>
-  <aside aria-label="Watchlist">
-    <div class="ah"><h2>Watchlist</h2><button id="imp" type="button">CSV importieren</button><input id="file" type="file" accept=".csv,.txt" hidden></div>
-    <p class="note" id="impmsg" role="status"></p>
-    <div id="watch"></div>
-  </aside>
-</div>
-<footer id="foot"></footer>
+<nav id="sub" aria-label="Unterebenen" hidden></nav>
+<main id="view" tabindex="-1"><p class="note" id="load">Daten werden geladen …</p></main>
+<dialog id="sheet" aria-labelledby="sheet-t"><div class="sh"><h2 id="sheet-t"></h2><button type="button" class="ib" id="sheet-x" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="sheet-b"></div></dialog>
+<div id="toast" role="status" hidden></div>
 <script src="lightweight-charts.js"></script>
 <script src="calc.js"></script>
-<script>window.SCHUTZ = {"salt":"ciJZlJcB2qzKDNWQl0+hUA==","iter":600000,"test":"2q6Ae6otLyfYKSEmBGaoO4nYX6D7AmJlWzaFOst70+7l1kgRfs953sEoI+5UiKtw6Yc="}; navigator.serviceWorker?.register('sw.js').catch(() => {});</script>
+<script>window.SCHUTZ = {"salt":"ciJZlJcB2qzKDNWQl0+hUA==","iter":600000,"test":"dFhzGYqapbep0kYR43HjWYyDJ8fGb0q6lbmHypVmZYLoVoMOU8HSBJAWE++MP88o+UE="}; navigator.serviceWorker?.register('sw.js').catch(() => {});</script>
 <script src="daten.js"></script>
-<script src="app.js"></script>
+<script src="kern.js"></script>
+<script src="start.js"></script>
+<script src="maerkte.js"></script>
+<script src="wert.js"></script>
+<script src="vergleich.js"></script>
+<script src="depot.js"></script>
+<script src="werkzeuge.js"></script>
+<script src="los.js"></script>
 </body>
 </html>

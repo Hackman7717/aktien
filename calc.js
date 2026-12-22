@@ -49,12 +49,13 @@
   }
 
   // ---- Zeit und Rendite
-  function back(t, { y = 0, m = 0 }) { // gleicher Tag vor y Jahren / m Monaten, am Monatsende gekappt
+  function back(t, { y = 0, m = 0, d = 0 }) { // gleicher Tag vor y Jahren / m Monaten, am Monatsende gekappt
+    if (d) return new Date(Date.parse(t) - d * 864e5).toISOString().slice(0, 10);
     const [Y, M, D] = t.split('-').map(Number), n = Y * 12 + M - 1 - y * 12 - m, yy = Math.floor(n / 12), mm = n % 12;
     const last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
     return `${yy}-${String(mm + 1).padStart(2, '0')}-${String(Math.min(D, last)).padStart(2, '0')}`;
   }
-  const RANGES = { '1M': { m: 1 }, '3M': { m: 3 }, '6M': { m: 6 }, '1J': { y: 1 }, '3J': { y: 3 }, '5J': { y: 5 } };
+  const RANGES = { '1W': { d: 7 }, '1M': { m: 1 }, '3M': { m: 3 }, '6M': { m: 6 }, '1J': { y: 1 }, '3J': { y: 3 }, '5J': { y: 5 } };
   function startOf(t, range) { return range === 'Max' ? '0000' : range === 'YTD' ? (Number(t.slice(0, 4)) - 1) + '-12-31' : back(t, RANGES[range]); }
   function atOrBefore(rows, t) { let lo = 0, hi = rows.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
   function perf(rows, range, f = 'c') { const i = atOrBefore(rows, startOf(rows[rows.length - 1].t, range)); return i < 0 ? null : rows[rows.length - 1][f] / rows[i][f] - 1; }
@@ -64,7 +65,7 @@
     const r = []; let peak = -Infinity, dd = 0;
     rows.forEach((x, i) => { if (i) r.push(Math.log(x[f] / rows[i - 1][f])); peak = Math.max(peak, x[f]); dd = Math.min(dd, x[f] / peak - 1); });
     const n = years(rows[0].t, rows[rows.length - 1].t), tot = rows[rows.length - 1][f] / rows[0][f] - 1;
-    return { tot, cagr: n >= .95 ? (1 + tot) ** (1 / n) - 1 : null, vol: std(r) * Math.sqrt(252), dd };
+    return { tot, cagr: n >= .95 ? (1 + tot) ** (1 / n) - 1 : null, vol: std(r) * Math.sqrt(r.length / n), dd };
   }
   function corr(a, b, f = 'a') { // Wochenrenditen, damit Handelszeiten und Feiertage nicht verzerren
     const wk = rows => { const m = new Map(); for (const r of rows) { const d = new Date(r.t + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); m.set(d.toISOString().slice(0, 10), r[f]); } return m; };
@@ -79,7 +80,7 @@
     const c = rows.map(r => r.c), L = rows[rows.length - 1], y = rows.slice(Math.max(0, atOrBefore(rows, back(L.t, { y: 1 }))));
     const last = n => { const s = sma(c, n); return s[s.length - 1]; }, step = Math.max(1, Math.floor(y.length / 40));
     return {
-      date: L.t, last: L.c, prev: rows.length > 1 ? rows[rows.length - 2].c : null, m1: perf(rows, '1M'), m6: perf(rows, '6M'), ytd: perf(rows, 'YTD'), y1: perf(rows, '1J'), y3: perf(rows, '3J'), y5: perf(rows, '5J'),
+      date: L.t, last: L.c, prev: rows.length > 1 ? rows[rows.length - 2].c : null, w1: perf(rows, '1W'), m1: perf(rows, '1M'), m3: perf(rows, '3M'), m6: perf(rows, '6M'), ytd: perf(rows, 'YTD'), y1: perf(rows, '1J'), y3: perf(rows, '3J'), y5: perf(rows, '5J'),
       s50: last(50), s200: last(200), hi: Math.max(...y.map(r => r.h)), lo: Math.min(...y.map(r => r.l)), vol: risk(y).vol ?? null,
       spark: y.filter((_, i) => (y.length - 1 - i) % step === 0).map(r => +r.c.toPrecision(5))
     };
@@ -93,14 +94,14 @@
     return s[k] > 0 && e[k] > 0 && n > 0 ? (e[k] / s[k]) ** (1 / n) - 1 : null;
   }
   function metrics(st) {
-    const p = st.p, f = st.f, m = { r200: p.s200 ? p.last / p.s200 - 1 : null, y1: p.y1, m6: p.m6, vol: p.vol };
+    const p = st.p, f = st.f, m = { r200: p.s200 ? p.last / p.s200 - 1 : null, y1: p.y1, m6: p.m6, vol: p.vol, dy: num(st.div) ? st.div / p.last : st.k === 'aktie' ? 0 : null };
     if (!f) return m;
     const t = f.t || {}, b = f.b || {}, cap = num(f.sh) ? f.sh * p.last : null, nd = !st.cap && !st.nodebt && num(b.debt) && num(b.cash) ? b.debt - b.cash : null, ev = num(cap) && num(nd) ? cap + nd : null, fin = !!st.fin;
     Object.assign(m, {
-      cap, nd, pe: div(cap, t.ni), pb: div(cap, b.eq), ps: div(cap, t.rev), dy: num(f.div) ? f.div / p.last : null,
+      cap, nd, pe: div(cap, t.ni), pb: b.eq > 0 ? div(cap, b.eq) : null, ps: div(cap, t.rev),
       roe: b.eq > 0 ? div(t.ni, b.eq) : null, nm: div(t.ni, t.rev), gr: fin ? null : growth(f.y, 'rev'), gn: growth(f.y, 'ni'), eps: div(t.ni, f.sh)
     });
-    if (!fin) Object.assign(m, { evx: t.ebitda > 0 ? div(ev, t.ebitda) : null, fy: st.cap ? null : div(t.fcf, cap), om: div(t.op, t.rev), fm: st.cap ? null : div(t.fcf, t.rev), lev: t.ebitda > 0 ? div(nd, t.ebitda) : null, cr: div(b.ca, b.cl), eqr: div(b.eq, b.ta) });
+    if (!fin) Object.assign(m, { evx: t.ebitda > 0 && !st.noebitda ? div(ev, t.ebitda) : null, fy: st.cap ? null : div(t.fcf, cap), om: div(t.op, t.rev), fm: st.cap ? null : div(t.fcf, t.rev), lev: t.ebitda > 0 && !st.noebitda ? div(nd, t.ebitda) : null, cr: div(b.ca, b.cl), eqr: div(b.eq, b.ta) });
     else m.eqr = null;
     if (m.pe !== null && m.pe <= 0) { m.pe = null; m.loss = true; }
     return m;
@@ -142,6 +143,67 @@
     return (lo + hi) / 2;
   }
 
+  // ---- Technische Signale: s = 1 spricht für Aufwärts, -1 für Abwärts, 0 neutral
+  function signals(rows) {
+    const c = rows.map(r => r.c), n = c.length - 1, L = c[n], at = a => a[n], s50 = at(sma(c, 50)), s200 = at(sma(c, 200)), out = [], add = (k, v, s) => out.push({ k, v, s });
+    if (num(s200)) add('lang', L / s200 - 1, L > s200 ? 1 : -1);
+    if (num(s50)) add('mittel', L / s50 - 1, L > s50 ? 1 : -1);
+    if (num(s50) && num(s200)) {
+      const a = sma(c, 50), b = sma(c, 200); let i = n; while (i > 200 && (a[i] > b[i]) === (a[n] > b[n])) i--;
+      out.push({ k: 'kreuz', v: s50 / s200 - 1, s: s50 > s200 ? 1 : -1, t: i > 200 ? rows[i + 1].t : null });
+    }
+    const m = macd(c); if (num(at(m.hist))) add('macd', at(m.hist), at(m.hist) > 0 ? 1 : -1);
+    const p3 = perf(rows, '3M'); if (num(p3)) add('m3', p3, p3 > .02 ? 1 : p3 < -.02 ? -1 : 0);
+    const y = rows.slice(Math.max(0, atOrBefore(rows, back(rows[n].t, { y: 1 })))), hi = Math.max(...y.map(r => r.h)), lo = Math.min(...y.map(r => r.l)), pos = hi > lo ? (L - lo) / (hi - lo) : .5;
+    add('spanne', pos, pos > .7 ? 1 : pos < .3 ? -1 : 0);
+    const r = at(rsi(c)); if (num(r)) add('rsi', r, 0);
+    return out;
+  }
+
+  // ---- Risiko im Detail
+  function drawdown(rows, f = 'a') { let p = -Infinity; return rows.map(r => { p = Math.max(p, r[f]); return { t: r.t, v: r[f] / p - 1 }; }); }
+  function months(rows, f = 'a') { // Monatsrenditen; der erste, unvollständige Monat fehlt
+    const end = new Map(); for (const r of rows) end.set(r.t.slice(0, 7), r[f]); const k = [...end.keys()], out = [];
+    for (let i = 1; i < k.length; i++) out.push({ y: +k[i].slice(0, 4), m: +k[i].slice(5), v: end.get(k[i]) / end.get(k[i - 1]) - 1 }); return out;
+  }
+  function days(rows, f = 'a') {
+    const a = rows.slice(1).map((r, i) => ({ t: r.t, v: r[f] / rows[i][f] - 1 })), s = [...a].sort((x, y) => x.v - y.v); if (s.length < 40) return null;
+    return { worst: s[0], best: s[s.length - 1], var95: s[Math.floor(s.length * .05)].v, pos: a.filter(x => x.v > 0).length / a.length };
+  }
+  function weekly(rows, f) { const m = new Map(); for (const r of rows) { const d = new Date(r.t + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); m.set(d.toISOString().slice(0, 10), r[f]); } return m; }
+  function beta(a, b, f = 'a') {
+    const A = weekly(a, f), B = weekly(b, f), k = [...A.keys()].filter(t => B.has(t)), x = [], y = []; for (let i = 1; i < k.length; i++) { x.push(B.get(k[i]) / B.get(k[i - 1]) - 1); y.push(A.get(k[i]) / A.get(k[i - 1]) - 1); }
+    if (x.length < 30) return null; const mx = mean(x), my = mean(y); let s = 0, q = 0; x.forEach((v, i) => { s += (v - mx) * (y[i] - my); q += (v - mx) ** 2; }); return q ? s / q : null;
+  }
+
+  // ---- Sparplan im Rückblick: Kauf am ersten Handelstag jedes Monats, Ausschüttungen wieder angelegt
+  function plan(rows, { rate = 0, once = 0, from }) {
+    // Start am nächsten Monatsanfang, damit ein Jahr genau zwölf Raten hat.
+    if (rows.length && !(from <= rows[0].t && rows[0].t.slice(8) < '05') && from.slice(8) !== '01') from = back(from.slice(0, 7) + '-01', { m: -1 });
+    const R = rows.filter(r => r.t >= from); if (R.length < 2) return null; let n = 0, paid = 0, m = ''; const flow = [], out = [];
+    for (const r of R) {
+      let b = 0; if (r === R[0]) b += once; if (r.t.slice(0, 7) !== m) { m = r.t.slice(0, 7); b += rate; } if (b) { n += b / r.a; paid += b; flow.push([r.t, b]); }
+      out.push({ t: r.t, v: n * r.a, paid });
+    }
+    const end = out[out.length - 1], npv = i => flow.reduce((s, [t, b]) => s + b * (1 + i) ** years(t, end.t), 0) - end.v; let lo = -.99, hi = 10;
+    if (!(paid > 0)) return null; for (let i = 0; i < 80; i++) { const x = (lo + hi) / 2; npv(x) > 0 ? hi = x : lo = x; }
+    return { out, paid, end: end.v, irr: years(R[0].t, end.t) >= .95 ? (lo + hi) / 2 : null };
+  }
+  function compound({ start = 0, rate = 0, r, y }) { const q = (1 + r) ** (1 / 12) - 1, out = [{ y: 0, v: start, paid: start }]; let v = start; for (let m = 1; m <= y * 12; m++) { v = v * (1 + q) + rate; if (m % 12 === 0) out.push({ y: m / 12, v, paid: start + rate * m }); } return out; }
+
+  // ---- Kacheln für die Heatmap: Fläche = Gewicht, möglichst quadratisch
+  function treemap(items, x, y, w, h) {
+    const T = items.reduce((s, i) => s + i.w, 0), out = []; if (!(T > 0) || w <= 0 || h <= 0) return out; const k = w * h / T; let q = [...items].sort((a, b) => b.w - a.w);
+    const worst = (row, side) => { const s = row.reduce((a, i) => a + i.w * k, 0); return Math.max(...row.map(i => { const a = i.w * k; return Math.max(side * side * a / (s * s), s * s / (side * side * a)); })); };
+    while (q.length) {
+      const side = Math.min(w, h), row = [q.shift()]; while (q.length && worst([...row, q[0]], side) <= worst(row, side)) row.push(q.shift());
+      const s = row.reduce((a, i) => a + i.w * k, 0), d = s / side; let o = 0;
+      for (const i of row) { const l = i.w * k / d; out.push(w >= h ? { ...i, x, y: y + o, w: d, h: l } : { ...i, x: x + o, y, w: l, h: d }); o += l; }
+      if (w >= h) { x += d; w -= d; } else { y += d; h -= d; }
+    }
+    return out;
+  }
+
   // ---- CSV-Import: Trennzeichen, Datums- und Zahlenformat werden erkannt
   function parseCSV(txt) {
     const L = txt.replace(/^\uFEFF/, '').split(/\r?\n/).filter(x => x.trim()); if (L.length < 3) throw Error('Die Datei hat zu wenige Zeilen.');
@@ -151,7 +213,8 @@
     const I = { t: col('date', 'datum', 'time', 'zeit'), o: col('open', 'eröffnung', 'erster', 'eröffn.'), h: col('high', 'hoch', 'tageshoch'), l: col('low', 'tief', 'tagestief'), c: col('close', 'schluss', 'schlusskurs', 'zuletzt', 'price', 'letzter'), a: col('adj close', 'adj. close'), v: col('volume', 'volumen', 'stücke', 'vol.') };
     if (I.t < 0 || I.c < 0) throw Error('Es braucht mindestens die Spalten Datum und Schlusskurs (Date, Close).');
     const body = L.slice(1).map(cut);
-    const de = d === ';' || body.slice(0, 20).some(r => /,\d{1,2}$|,\d{4}$/.test(r[I.c]) && !/\.\d+$/.test(r[I.c]));
+    // Dezimalzeichen: das letzte Trennzeichen in der Kursspalte. Drei Stellen dahinter sind bei Punkt und Komma mehrdeutig und zählen nur, wenn nichts anderes vorliegt.
+    const px = body.map(r => r[I.c] || ''), last = s => s[Math.max(s.lastIndexOf(','), s.lastIndexOf('.'))], sure = px.find(s => /[.,](\d{1,2}|\d{4,})$/.test(s) || /\..*,|,.*\./.test(s)), de = sure ? last(sure) === ',' : d === ';';
     const N = s => { if (s === undefined || s === '') return null; const m = /([KMB])$/i.exec(s), x = Number((de ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')).replace(/[^\d.eE-]/g, '')); return isFinite(x) ? x * (m ? { K: 1e3, M: 1e6, B: 1e9 }[m[1].toUpperCase()] : 1) : null; };
     // Bei a/b/JJJJ entscheidet die ganze Spalte: ein Wert über 12 legt Tag und Monat fest.
     const us = body.some(r => /^\d{1,2}\/(1[3-9]|2\d|3[01])\/\d{4}/.test(r[I.t]));
@@ -163,6 +226,6 @@
   }
   const readPrices = csv => csv.trim().split('\n').slice(1).map(l => { const [t, o, h, lo, c, a, v] = l.split(','); return { t, o: +o, h: +h, l: +lo, c: +c, a: +a, v: +v }; });
 
-  root.Calc = { num, mean, median, sma, ema, rsi, macd, boll, resample, back, startOf, atOrBefore, perf, risk, corr, summary, metrics, CATS, points, score, verdict, dcf, epsValue, implied, parseCSV, readPrices, growth };
+  root.Calc = { num, mean, median, sma, ema, rsi, macd, boll, resample, back, startOf, atOrBefore, perf, risk, corr, summary, metrics, CATS, points, score, verdict, dcf, epsValue, implied, signals, drawdown, months, days, beta, plan, compound, treemap, years, parseCSV, readPrices, growth };
   if (typeof module !== 'undefined') module.exports = root.Calc;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
