@@ -40,13 +40,22 @@ async function prices(s) {
   // Pence und US-Cent auf die Hauptwährung bringen.
   let cur = j.meta.currency; const k = { GBp: ['GBP', .01], USX: ['USD', .01] }[cur]; if (k) { cur = k[0]; for (const r of rows) for (const f of 'ohlca') r[f] *= k[1]; dv = dv.map(d => [d[0], d[1] * k[1]]); }
   const since = C.back(new Date().toISOString().slice(0, 10), { y: 1 });
-  return { rows, cur, dv: dv.map(d => [d[0], r4(d[1])]), div: dv.filter(d => d[0] > since).reduce((x, d) => x + d[1], 0), filled: gap.size };
+  return { rows, cur, tz: j.meta.exchangeTimezoneName, frisch: [...split].some(d => now * 1e3 - Date.parse(d) < 14 * 864e5), dv: dv.map(d => [d[0], r4(d[1])]), div: dv.filter(d => d[0] > since).reduce((x, d) => x + d[1], 0), filled: gap.size };
+}
+// Wochenkurse vom Börsenstart bis vor vier Jahren, für den Blick weit zurück. Die Jahre danach stehen als Tageskurse in p/.
+// Sie ändern sich kaum und werden nur am ersten Sonntag im Monat oder nach einem Split neu geschrieben.
+async function weekly(s, k, tz) {
+  const j = (await get(`${B}/v8/finance/chart/${encodeURIComponent(s)}?period1=0&period2=${Math.floor(Date.now() / 1e3)}&interval=1wk`)).chart.result[0], q = j.indicators.quote[0], f = new Intl.DateTimeFormat('sv-SE', { timeZone: tz }), u = ['GBp', 'USX'].includes(j.meta.currency) ? .01 : 1, m = new Map(), end = new Date(); end.setUTCFullYear(end.getUTCFullYear() - 4);
+  (j.timestamp || []).forEach((t, i) => { const c = q.close[i]; if (!(c > 0) || t * 1e3 > end) return; const o = q.open[i] > 0 ? q.open[i] : c; m.set(f.format(t * 1e3), [o, Math.max(q.high[i] || c, o, c), q.low[i] > 0 ? Math.min(q.low[i], o, c) : Math.min(o, c), c].map(z => z * u)); });
+  const r = [...m].sort((x, y) => x[0] < y[0] ? -1 : 1);
+  // Alte Reihen enthalten Fehlticks: ein Kurs, der weit neben dem Mittel seiner Nachbarn liegt, fliegt raus. Krypto und Zinsen springen wirklich so stark.
+  return r.filter((x, i) => { if (k === 'krypto' || k === 'zins') return true; const n = C.median(r.slice(Math.max(0, i - 5), i + 6).map(z => z[1][3])), v = x[1][3] / n; return v > .45 && v < 2.2; }).map(([t, v]) => [t, ...[v[0], Math.min(v[1], v[3] * 2.5), Math.max(v[2], v[3] * .4), v[3]].map(z => +z.toPrecision(5))].join(','));
 }
 async function funda(s) {
-  const T = [...[...Object.values(F), ...X].flatMap(k => ['annual' + k, 'trailing' + k]), ...Object.values(BAL).flatMap(k => ['annual' + k, 'quarterly' + k])];
+  const T = [...[...Object.values(F), ...X].flatMap(k => ['annual' + k, 'trailing' + k, 'quarterly' + k]), ...Object.values(BAL).flatMap(k => ['annual' + k, 'quarterly' + k])];
   const j = await get(`${B}/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(s)}?type=${T.join(',')}&period1=1577836800&period2=${Math.floor(Date.now() / 1e3)}`), o = {};
   for (const r of j.timeseries.result) { const k = r.meta.type[0]; if (r[k]) o[k] = r[k].filter(Boolean).map(x => ({ d: x.asOfDate, v: x.reportedValue.raw, cur: x.currencyCode })).sort((a, b) => a.d < b.d ? -1 : 1); }
-  for (const q of ['annual', 'trailing']) {
+  for (const q of ['annual', 'trailing', 'quarterly']) {
     const sum = (a, b) => (o[q + a] || []).flatMap(x => { const y = (o[q + b] || []).find(z => z.d === x.d); return y ? [{ ...x, v: x.v + y.v }] : []; }), pick = (a, b) => a.length ? a : b || [];
     o[q + 'TotalRevenue'] = pick(sum('GrossProfit', 'CostOfRevenue'), o[q + 'OperatingRevenue']); o[q + 'EBITDA'] = pick(sum('OperatingIncome', 'ReconciledDepreciation'), o[q + 'NormalizedEBITDA']);
   }
@@ -58,27 +67,32 @@ async function funda(s) {
   f.asof = [last('trailing' + F.ni)?.d, L.d].filter(Boolean).sort().pop();
   for (const [k, n] of Object.entries(BAL)) { const a = last('annual' + n), q = last('quarterly' + n), x = !a || q && q.d >= a.d && !(k === 'debt' && q.v < .5 * a.v) ? q : a; // verkürzte Quartalsberichte nennen oft nur einen Teil der Schulden
     if (k === 'sh') f.sh = x?.v ?? null; else f.b[k] = x?.v ?? null; }
+  // Bis zu fünf Quartale, soweit gemeldet.
+  const Q = {}; for (const [k, n] of Object.entries(F)) if (k !== 'ebitda') for (const x of o['quarterly' + n] || []) (Q[x.d] ??= { d: x.d })[k] = x.v;
+  f.q = Object.values(Q).filter(x => C.num(x.rev) || C.num(x.ni)).sort((a, b) => a.d < b.d ? -1 : 1).slice(-5);
   f.cur = (last('annual' + F.rev) || last('annual' + F.ni) || {}).cur;
   return f;
 }
 (async () => {
-  const only = process.argv.slice(2), file = path.join(D, 'werte.json'), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : [], by = new Map(old.map(x => [x.s, x])), err = []; let bad = 0; fs.mkdirSync(path.join(D, 'p'), { recursive: true });
+  const only = process.argv.slice(2), file = path.join(D, 'werte.json'), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : [], by = new Map(old.map(x => [x.s, x])), err = []; let bad = 0; for (const q of ['p', 'w']) fs.mkdirSync(path.join(D, q), { recursive: true });
   const fx = { EUR: 1 }; for (const c of ['USD', 'CHF', 'DKK', 'GBP', 'SEK', 'NOK', 'JPY', 'TWD', 'HKD', 'CNY', 'PLN', 'TRY', 'AUD', 'CAD']) { // Fehlticks: weicht der letzte Kurs stark vom Mittel der Woche ab, gilt das Mittel
     const r = (await prices(`EUR${c}=X`)).rows.slice(-5).map(x => x.c), m = C.median(r), l = r[r.length - 1]; fx[c] = 1 / (Math.abs(l / m - 1) > .02 ? m : l);
   }
   const todo = LIST.filter(x => !only.length || only.includes(x.s)), total = todo.length;
   const worker = async () => { for (let it; it = todo.shift();) {
     try {
-      const { rows, cur, div, dv, filled } = await prices(it.s), rec = { ...it, cur, p: C.summary(rows) };
+      const { rows, cur, div, dv, filled, tz, frisch } = await prices(it.s), rec = { ...it, cur, p: C.summary(rows) };
       if (it.k === 'index' || it.k === 'zins') rec.cur = it.k === 'zins' ? '%' : 'Pkt.'; else { rec.eur = r4(fx[cur]); if (div) rec.div = r4(div); if (dv.length) rec.dv = dv; }
       if (filled) err.push(`${it.s}: ${filled} Tage ohne Tageskurs, aus Stundenkursen ergänzt, soweit vorhanden`);
       if (it.k === 'aktie') {
-        const f = await funda(it.s); if (f.cur && f.cur !== cur) { err.push(`${it.s}: Abschluss ${f.cur}, Kurs ${cur}`); const k = fx[f.cur] / fx[cur]; if (!k) throw Error('FX'); for (const r of [...f.y, f.t, f.b]) for (const q in r) if (C.num(r[q])) r[q] *= k; f.conv = f.cur; }
+        const f = await funda(it.s); if (f.cur && f.cur !== cur) { err.push(`${it.s}: Abschluss ${f.cur}, Kurs ${cur}`); const k = fx[f.cur] / fx[cur]; if (!k) throw Error('FX'); for (const r of [...f.y, ...f.q, f.t, f.b]) for (const q in r) if (C.num(r[q])) r[q] *= k; f.conv = f.cur; }
         rec.f = f;
       }
       by.set(it.s, rec);
       // Bereinigte Kurse gröber runden: die letzte Stelle schwankt in der Quelle und würde täglich alle Zeilen ändern.
       fs.writeFileSync(path.join(D, 'p', nameOf(it.s) + '.csv'), 'date,open,high,low,close,adjclose,volume\n' + rows.map(r => [r.t, ...[r.o, r.h, r.l, r.c].map(r4), r.a === r.c ? r4(r.a) : +r.a.toPrecision(5), r.v].join(',')).join('\n') + '\n');
+      const wf = path.join(D, 'w', nameOf(it.s) + '.csv');
+      if (!fs.existsSync(wf) || frisch || new Date().getUTCDay() === 0 && new Date().getUTCDate() < 8) try { fs.writeFileSync(wf, 'date,open,high,low,close\n' + (await weekly(it.s, it.k, tz)).join('\n') + '\n'); } catch (e) { err.push(`${it.s}: Wochenkurse ${e.message.slice(0, 80)}`); }
       process.stdout.write(it.s + ' ');
     } catch (e) { bad++; err.push(it.s + ': ' + e.message.slice(0, 160)); }
     await sleep(300);

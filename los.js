@@ -5,7 +5,7 @@
   for (const s in own) addOwn(s, own[s]);
   rescore(); addEventListener('hashchange', () => { if ($('#sheet').open) shut(); render(); });
   let t = 0; const recolor = () => { clearTimeout(t); t = setTimeout(() => render(true), 60); }; matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
-  render(); live(); setInterval(live, 60000); const born = Date.now();
+  setTheme(); render(); live(); setInterval(live, 60000); const born = Date.now();
   // Kommt die App nach über einer Stunde wieder nach vorn, lädt sie die neuen Kurse. Nicht mitten in einer Eingabe.
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Date.now() - born > 36e5 && navigator.onLine && !$('#sheet').open && !typing()) location.reload(); else live(); });
 })();

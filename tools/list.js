@@ -174,7 +174,60 @@ RNO.PA|Renault|Auto`),
   ...L('aktie', 'Kanada', 'SHOP|Shopify|Technologie'),
   ...L('aktie', 'China', '0700.HK|Tencent|Kommunikation\n9988.HK|Alibaba|Konsum\n1211.HK|BYD|Auto\n1810.HK|Xiaomi|Technologie'),
   ...L('aktie', 'Taiwan', '2330.TW|TSMC|Technologie'),
+  ...L('aktie', 'USA', `
+BRK-B|Berkshire Hathaway B|Finanzen|1
+SPCX|SpaceX|Industrie
+HOOD|Robinhood|Finanzen|1
+RKLB|Rocket Lab|Industrie
+MRVL|Marvell|Technologie
+SMCI|Super Micro Computer|Technologie
+DELL|Dell|Technologie
+LRCX|Lam Research|Technologie
+ANET|Arista Networks|Technologie
+GEV|GE Vernova|Industrie
+BKNG|Booking|Konsum
+MMM|3M|Industrie
+MO|Altria|Konsum
+C|Citigroup|Finanzen|1`),
+  ...L('aktie', 'Deutschland', `
+TUI1.DE|TUI|Konsum
+R3NK.DE|Renk|Industrie
+TKMS.DE|TKMS|Industrie
+DEZ.DE|Deutz|Industrie
+BC8.DE|Bechtle|Technologie
+NDA.DE|Aurubis|Grundstoffe
+SDF.DE|K+S|Grundstoffe
+LXS.DE|Lanxess|Grundstoffe
+WCH.DE|Wacker Chemie|Grundstoffe
+SZG.DE|Salzgitter|Grundstoffe
+EVD.DE|CTS Eventim|Kommunikation
+SIX2.DE|Sixt|Industrie
+HFG.DE|HelloFresh|Konsum
+SMHN.DE|Süss Microtec|Technologie
+JEN.DE|Jenoptik|Technologie
+UTDI.DE|United Internet|Kommunikation`),
+  ...L('aktie', 'Niederlande', 'BESI.AS|BE Semiconductor|Technologie\nPRX.AS|Prosus|Konsum'),
+  ...L('aktie', 'Frankreich', 'STMPA.PA|STMicroelectronics|Technologie\nEL.PA|EssilorLuxottica|Gesundheit\nHO.PA|Thales|Industrie'),
+  ...L('aktie', 'Italien', 'LDO.MI|Leonardo|Industrie'),
+  ...L('aktie', 'Finnland', 'NOKIA.HE|Nokia|Technologie'),
+  ...L('aktie', 'Norwegen', 'KOG.OL|Kongsberg|Industrie'),
+  ...L('aktie', 'Schweden', 'SPOT|Spotify|Kommunikation'),
+  ...L('aktie', 'Großbritannien', 'ARM|Arm Holdings|Technologie'),
+  ...L('aktie', 'Argentinien', 'MELI|MercadoLibre|Konsum'),
+  ...L('aktie', 'China', 'PDD|PDD Holdings (Temu)|Konsum'),
+  ...L('aktie', 'Kanada', 'B|Barrick Mining|Grundstoffe\nCCJ|Cameco|Energie'),
   ...L('etf', '', `
+SPYI.DE|SPDR MSCI ACWI IMI|Aktien Welt
+WEBN.DE|Amundi Prime All Country World|Aktien Welt
+IUSQ.DE|iShares MSCI ACWI|Aktien Welt
+XDWD.DE|Xtrackers MSCI World|Aktien Welt
+VUSA.DE|Vanguard S&P 500 (aussch.)|Aktien Region|USA
+EXXT.DE|iShares Nasdaq-100 (DE)|Aktien Region|USA
+VVSM.DE|VanEck Semiconductor UCITS|Branche
+XAIX.DE|Xtrackers KI & Big Data|Thema
+TDIV.AS|VanEck Developed Markets Dividend Leaders|Dividenden
+XEON.DE|Xtrackers EUR Overnight Rate Swap|Geldmarkt|Europa
+PPFB.DE|iShares Physical Gold (ETC)|Rohstoffe
 EUNL.DE|iShares Core MSCI World|Aktien Welt
 VWCE.DE|Vanguard FTSE All-World (thes.)|Aktien Welt
 VGWL.DE|Vanguard FTSE All-World (aussch.)|Aktien Welt
@@ -217,6 +270,8 @@ VNQ|Vanguard Real Estate|Immobilien|USA`),
   ...L('index', '', `
 ^GDAXI|DAX|Europa|Deutschland
 ^MDAXI|MDAX|Europa|Deutschland
+^SDAXI|SDAX|Europa|Deutschland
+^TECDAX|TecDAX|Europa|Deutschland
 ^STOXX50E|EURO STOXX 50|Europa|Europa
 ^STOXX|STOXX Europe 600|Europa|Europa
 ^FTSE|FTSE 100|Europa|Großbritannien
@@ -235,6 +290,7 @@ VNQ|Vanguard Real Estate|Immobilien|USA`),
 ^KS11|KOSPI|Asien|Südkorea
 ^NSEI|Nifty 50|Asien|Indien
 ^AXJO|S&P/ASX 200|Asien|Australien
+^SOX|PHLX Halbleiter|Amerika|USA
 ^VIX|VIX (erwartete Schwankung S&P 500)|Volatilität|USA`),
   ...L('rohstoff', '', `
 GC=F|Gold|Edelmetalle
@@ -242,9 +298,11 @@ SI=F|Silber|Edelmetalle
 PL=F|Platin|Edelmetalle
 PA=F|Palladium|Edelmetalle
 HG=F|Kupfer|Industriemetalle
+ALI=F|Aluminium|Industriemetalle
 BZ=F|Öl Brent|Energie
 CL=F|Öl WTI|Energie
 NG=F|Erdgas (USA)|Energie
+TTF=F|Erdgas Europa (TTF)|Energie
 ZW=F|Weizen|Agrar
 ZC=F|Mais|Agrar
 ZS=F|Sojabohnen|Agrar

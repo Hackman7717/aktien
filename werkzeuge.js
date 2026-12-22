@@ -1,6 +1,7 @@
 // Werkzeuge: vier eigenständige Rechner. Dazu die Einstellungen.
 const live4 = (v, o, ids, draw) => { v.oninput = e => { const k = ids[e.target.id]; if (!k) return; const q = parse(e.target.value); if (q === null || q < 0) return; o[k] = q; save(); draw(); }; };
 VIEW.werkzeuge = (v, id) => TOOL[at.sub](v, id);
+const eur0 = z => N[0].format(z) + ' €';
 const TOOL = {
   sparplan(v, id) {
     const o = S.plan; if (!BY.has(o.s)) o.s = ALL[0].s; const x = BY.get(o.s), c = cu(x.cur);
@@ -17,7 +18,7 @@ const TOOL = {
   zinseszins(v) {
     const o = S.zz; v.innerHTML = `<h1>Zinseszins</h1><p class="note">Wie wächst Geld bei gleichbleibender Rendite?</p><div class="fields">${field('z-s', 'Startbetrag in €', o.start)}${field('z-r', 'Monatlich in €', o.rate)}${field('z-p', 'Rendite pro Jahr (%)', o.r)}${field('z-y', 'Jahre (höchstens 60)', o.y)}</div><div id="z-x"></div>`;
     const draw = () => { const y = clamp(Math.round(o.y), 1, 60), a = C.compound({ start: o.start, rate: o.rate, r: o.r / 100, y }), e = a.at(-1), mx = Math.max(...a.map(q => q.v), 1), st = Math.ceil(a.length / 16), B = a.filter((_, i) => (a.length - 1 - i) % st === 0);
-      $('#z-x').innerHTML = `<div class="res"><div><span>Nach ${y} ${y === 1 ? 'Jahr' : 'Jahren'}</span><b>${eur(Math.round(e.v))}</b></div><div><span>Davon eingezahlt</span><b>${eur(Math.round(e.paid))}</b></div><div><span>Davon Ertrag</span><b>${eur(Math.round(e.v - e.paid))}</b></div></div><div class="legend"><span><i style="background:var(--c2)"></i>Eingezahlt</span><span><i style="background:var(--c1)"></i>Ertrag</span></div><div class="stk">${B.map(q => `<div title="Jahr ${q.y}: ${eur(Math.round(q.v))}"><div style="height:${q.v / mx * 100}%"><i style="flex:${Math.max(0, q.v - q.paid)};background:var(--c1)"></i><i style="flex:${q.paid};background:var(--c2)"></i></div><span>${q.y}</span></div>`).join('')}</div><p class="note">Vor Steuern, Gebühren und Inflation. Bei 2 % Inflation entspricht das Ergebnis heute etwa ${eur(Math.round(e.v / 1.02 ** y))}.</p>`; };
+      $('#z-x').innerHTML = `<div class="res"><div><span>Nach ${y} ${y === 1 ? 'Jahr' : 'Jahren'}</span><b>${eur0((e.v))}</b></div><div><span>Davon eingezahlt</span><b>${eur0((e.paid))}</b></div><div><span>Davon Ertrag</span><b>${eur0((e.v - e.paid))}</b></div></div><div class="legend"><span><i style="background:var(--c2)"></i>Eingezahlt</span><span><i style="background:var(--c1)"></i>Ertrag</span></div><div class="stk">${B.map(q => `<div title="Jahr ${q.y}: ${eur0((q.v))}"><div style="height:${q.v / mx * 100}%"><i style="flex:${Math.max(0, q.v - q.paid)};background:var(--c1)"></i><i style="flex:${q.paid};background:var(--c2)"></i></div><span>${q.y}</span></div>`).join('')}</div>${sec('Wenn die Rendite anders ausfällt', bars([-2, 0, 2].map(d => { const r = Math.max(0, o.r + d), z = C.compound({ start: o.start, rate: o.rate, r: r / 100, y }).at(-1).v; return { n: `${plain(+r.toFixed(2))} % pro Jahr`, v: z, c: d ? 'var(--c2)' : '' }; }), z => N[0].format(z) + ' €'))}<p class="note">Vor Steuern, Gebühren und Inflation. Bei 2 % Inflation entspricht das Ergebnis heute etwa ${eur0((e.v / 1.02 ** y))}.</p>`; };
     draw(); live4(v, o, { 'z-s': 'start', 'z-r': 'rate', 'z-p': 'r', 'z-y': 'y' }, draw);
   },
   positionsgroesse(v) {
@@ -33,7 +34,7 @@ const TOOL = {
     draw(); live4(v, o, { 'k-v': 'v' }, draw); v.onchange = e => { if (e.target.id === 'k-a') o.a = e.target.value; else if (e.target.id === 'k-b') o.b = e.target.value; else return; save(); draw(); }; v.onclick = e => { if (e.target.id === 'k-t') { [o.a, o.b] = [o.b, o.a]; save(); render(true); } };
   }
 };
-const setTheme = () => { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; };
+const setTheme = () => { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; $$('meta[name=theme-color]').forEach(m => { m.content = (S.theme || (/dark/.test(m.media) ? 'dark' : 'light')) === 'dark' ? '#111418' : '#ffffff'; }); };
 VIEW.mehr = v => {
   v.innerHTML = `<h1>Einstellungen</h1>
   ${sec('Darstellung', seg('e-t', [['', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']], S.theme))}
@@ -47,7 +48,7 @@ VIEW.mehr = v => {
     if (b.closest('#e-t')) { S.theme = b.dataset.v; save(); setTheme(); render(true); }
     if (b.id === 'e-x') {
       const f = new File([JSON.stringify({ app: KEY, d: today(), state: S, csv: own }, null, 1)], `aktien-app-${today()}.json`, { type: 'application/json' });
-      if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ files: [f] }); } catch (x) { if (x.name !== 'AbortError') toast('Teilen hat nicht geklappt.'); } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Sicherung gespeichert'); }
+      if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ files: [f] }); S.bak = today(); save(); } catch (x) { if (x.name !== 'AbortError') toast('Teilen hat nicht geklappt.'); } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); S.bak = today(); save(); toast('Sicherung gespeichert'); }
     }
     if (b.id === 'e-i') $('#e-f').click(); if (b.id === 'e-c') $('#e-cf').click();
     if (b.dataset.csv) { const s = b.dataset.csv, o = own[s]; delete own[s]; mem.set(KEY + '-csv', own); ALL = ALL.filter(x => x.s !== s); BY.delete(s); PR.delete(s); render(true); toast('Gelöscht', () => { own[s] = o; mem.set(KEY + '-csv', own); addOwn(s, o); rescore(); render(true); }); }

@@ -55,7 +55,7 @@
     const last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
     return `${yy}-${String(mm + 1).padStart(2, '0')}-${String(Math.min(D, last)).padStart(2, '0')}`;
   }
-  const RANGES = { '1W': { d: 7 }, '1M': { m: 1 }, '3M': { m: 3 }, '6M': { m: 6 }, '1J': { y: 1 }, '3J': { y: 3 }, '5J': { y: 5 } };
+  const RANGES = { '1W': { d: 7 }, '1M': { m: 1 }, '3M': { m: 3 }, '6M': { m: 6 }, '1J': { y: 1 }, '3J': { y: 3 }, '5J': { y: 5 }, '10J': { y: 10 } };
   function startOf(t, range) { return range === 'Max' ? '0000' : range === 'YTD' ? (Number(t.slice(0, 4)) - 1) + '-12-31' : back(t, RANGES[range]); }
   function atOrBefore(rows, t) { let lo = 0, hi = rows.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
   function perf(rows, range, f = 'c') { const i = atOrBefore(rows, startOf(rows[rows.length - 1].t, range)); return i < 0 ? null : rows[rows.length - 1][f] / rows[i][f] - 1; }
@@ -109,7 +109,7 @@
 
   // ---- Punktesystem: je Kennzahl linear zwischen "0 Punkte" und "100 Punkte"
   const CATS = [
-    { k: 'wert', n: 'Bewertung', q: 'Wie günstig ist der Kurs?', m: [['pe', 35, 10], ['evx', 20, 6], ['fy', 0, .07], ['pb', 8, 1, 'fin']] },
+    { k: 'wert', n: 'Preis', q: 'Wie günstig ist der Kurs?', m: [['pe', 35, 10], ['evx', 20, 6], ['fy', 0, .07], ['pb', 8, 1, 'fin']] },
     { k: 'qual', n: 'Profitabilität', q: 'Wie viel bleibt hängen?', m: [['roe', 0, .25], ['om', 0, .25], ['fm', 0, .2]] },
     { k: 'wachs', n: 'Wachstum', q: 'Wie schnell wächst das Geschäft?', m: [['gr', -.02, .15], ['gn', -.05, .2]] },
     { k: 'stab', n: 'Stabilität', q: 'Wie robust sind Bilanz und Kurs?', m: [['lev', 4, 0], ['eqr', .1, .5], ['cr', .7, 2], ['vol', .55, .15]] },
@@ -152,7 +152,7 @@
       const a = sma(c, 50), b = sma(c, 200); let i = n; while (i > 200 && (a[i] > b[i]) === (a[n] > b[n])) i--;
       out.push({ k: 'kreuz', v: s50 / s200 - 1, s: s50 > s200 ? 1 : -1, t: i > 200 ? rows[i + 1].t : null });
     }
-    const m = macd(c); if (num(at(m.hist))) add('macd', at(m.hist), at(m.hist) > 0 ? 1 : -1);
+    const m = macd(c); if (num(at(m.hist))) out.push({ k: 'macd', v: at(m.hist), s: at(m.hist) > 0 ? 1 : -1, d: at(m.hist) - m.hist[n - 1] });
     const p3 = perf(rows, '3M'); if (num(p3)) add('m3', p3, p3 > .02 ? 1 : p3 < -.02 ? -1 : 0);
     const y = rows.slice(Math.max(0, atOrBefore(rows, back(rows[n].t, { y: 1 })))), hi = Math.max(...y.map(r => r.h)), lo = Math.min(...y.map(r => r.l)), pos = hi > lo ? (L - lo) / (hi - lo) : .5;
     add('spanne', pos, pos > .7 ? 1 : pos < .3 ? -1 : 0);
@@ -224,7 +224,7 @@
     const out = [...M.values()].sort((a, b) => a.t < b.t ? -1 : 1); if (out.length < 2) throw Error('Keine lesbaren Kurszeilen gefunden.');
     return out;
   }
-  const readPrices = csv => csv.trim().split('\n').slice(1).map(l => { const [t, o, h, lo, c, a, v] = l.split(','); return { t, o: +o, h: +h, l: +lo, c: +c, a: +a, v: +v }; });
+  const readPrices = csv => csv.trim().split('\n').slice(1).map(l => { const [t, o, h, lo, c, a, v] = l.split(','); return { t, o: +o, h: +h, l: +lo, c: +c, a: a === undefined ? +c : +a, v: +v || 0 }; });
 
   root.Calc = { num, mean, median, sma, ema, rsi, macd, boll, resample, back, startOf, atOrBefore, perf, risk, corr, summary, metrics, CATS, points, score, verdict, dcf, epsValue, implied, signals, drawdown, months, days, beta, plan, compound, treemap, years, parseCSV, readPrices, growth };
   if (typeof module !== 'undefined') module.exports = root.Calc;

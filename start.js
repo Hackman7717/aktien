@@ -7,8 +7,11 @@ VIEW.start = v => {
   const secs = [...new Set(A.map(x => x.sec))].map(s => { const q = A.filter(x => x.sec === s && ok(dch(x)) && fresh(x) && ok(x.sc.m.cap)), w = q.reduce((a, x) => a + x.sc.m.cap * x.eur, 0); return { n: s, v: w ? q.reduce((a, x) => a + dch(x) * x.sc.m.cap * x.eur, 0) / w : 0 }; }).sort((a, b) => b.v - a.v);
   const top = A.filter(x => ok(x.sc.total)).sort((a, b) => b.sc.total - a.sc.total).slice(0, 5);
   const depot = D ? `<a class="sum" href="#depot/positionen"><b>${eur(D.v)}</b><span>${chg(D.v - D.c, seur)} (${ps(D.c ? D.v / D.c - 1 : null)}) seit Kauf</span><span>${chg(D.d, seur)} am letzten Tag</span></a>` : '';
+  const by = new Map(); if (D) S.pos.map(posVal).filter(q => q && q.d).forEach(q => by.set(q.x, (by.get(q.x) || 0) + q.d)); const why = [...by].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+  // Alles Eigene liegt nur auf dem Gerät: nach einem Monat ohne Sicherung einmal freundlich erinnern.
+  const old = S.pos.length + Object.keys(S.note).length > 2 && (!S.bak || Date.parse(today()) - Date.parse(S.bak) > 30 * 864e5);
   v.innerHTML = `<h1>Überblick</h1><p class="note">Schlusskurse, die meisten vom ${day(LAST)}${ALL.some(x => x.live) ? ', Krypto live' : ''}</p>
-  ${D ? sec('Dein Depot', depot, '<a href="#depot/positionen">Zum Depot</a>') : ''}
+  ${D ? sec('Dein Depot', depot + (why.length ? `<p class="note mv">Am meisten bewegt: ${why.map(([x, d]) => `<a href="${href(x.s)}">${esc(x.n)}</a> ${chg(d, seur)}`).join(', ')}</p>` : '') + (old ? `<p class="note mv">${S.bak ? `Letzte Sicherung am ${day(S.bak)}.` : 'Du hast noch keine Sicherung.'} <a href="#mehr">Jetzt sichern</a></p>` : ''), '<a href="#depot/positionen">Zum Depot</a>') : ''}
   <div class="sth mk"><h2>Märkte</h2><button id="s-p">Anpassen</button></div><div class="cards">${S.puls.map(s => BY.get(s)).filter(Boolean).map(card).join('')}</div>
   ${on.length ? sec('Ausgelöste Alarme', on.map(alarmRow).join(''), '<a href="#depot/alarme">Alle Alarme</a>') : ''}
   <div class="two">

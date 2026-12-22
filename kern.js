@@ -26,12 +26,14 @@ const K = {
   lev: ['Nettoschulden/EBITDA', n1, -1, 'Jahre operatives Ergebnis, um die Nettoschulden zu tilgen; negativ bedeutet Nettoguthaben'], eqr: ['Eigenkapitalquote', p1, 1, 'Eigenkapital zu Bilanzsumme'], cr: ['Liquidität 3. Grades', n2, 1, 'Kurzfristiges Vermögen zu kurzfristigen Schulden'], vol: ['Volatilität 1 Jahr', p1, -1, 'Schwankung der Tagesrenditen, aufs Jahr gerechnet'],
   r200: ['Abstand zur 200-Tage-Linie', ps, 1, 'Kurs relativ zum Durchschnitt der letzten 200 Handelstage'], y1: ['Kurs 1 Jahr', ps, 1, 'Kursveränderung ohne Dividende'], m6: ['Kurs 6 Monate', ps, 1, 'Kursveränderung ohne Dividende'], dy: ['Dividendenrendite', p1, 1, 'Ausschüttungen der letzten 12 Monate zu Kurs']
 };
+// Zweiter Satz im Erklärblatt: wie man die Zahl liest
+const WHY = { pe: 'Ein KGV von 20 heißt: Du zahlst das 20-Fache eines Jahresgewinns. Niedrig kann günstig sein oder ein Zeichen, dass der Markt sinkende Gewinne erwartet.', evx: 'Anders als das KGV rechnet diese Zahl die Schulden mit ein. Sie eignet sich deshalb besser, um verschieden finanzierte Firmen zu vergleichen.', fy: 'So viel Geld bleibt nach allen Investitionen übrig, gemessen am Preis der ganzen Firma.', pb: 'Unter 1 kostet die Firma weniger als ihr Eigenkapital in den Büchern. Vor allem bei Banken und Versicherern üblich.', ps: 'Hilft bei Firmen, die noch keinen Gewinn machen.', roe: 'Wie gut die Firma mit dem Geld der Eigentümer arbeitet. Hohe Schulden treiben die Zahl ebenfalls nach oben.', om: 'Was von 100 Euro Umsatz im laufenden Geschäft hängen bleibt, vor Zinsen und Steuern.', fm: 'Was von 100 Euro Umsatz am Ende frei auf dem Konto landet.', nm: 'Was von 100 Euro Umsatz als Gewinn übrig bleibt.', gr: 'Übernahmen zählen mit, deshalb ist nicht jedes Wachstum aus eigener Kraft.', gn: 'Gewinne schwanken stärker als Umsätze. Ein schwaches Anfangsjahr lässt das Wachstum größer aussehen.', lev: 'Bis etwa 2 gilt als entspannt, ab 4 als hoch. Versorger und Immobilienfirmen liegen oft darüber.', eqr: 'Je höher der Anteil, desto mehr Verluste kann die Firma verkraften.', cr: 'Über 1 heißt: Was in einem Jahr fällig wird, ist durch kurzfristig verfügbares Vermögen gedeckt.', vol: 'Bei 20 % lag die Jahresrendite in etwa zwei von drei Jahren höchstens 20 Punkte vom Mittel entfernt. Ruhige Aktien liegen bei 15 bis 20 %, Bitcoin oft über 40 %.', r200: 'Viele nutzen die Linie als groben Trendmesser: darüber aufwärts, darunter abwärts.', dy: 'Eine sehr hohe Rendite entsteht oft, weil der Kurs gefallen ist. Dann kann eine Kürzung folgen.' };
 const PER = [['d', 'Tag'], ['w1', '1 Woche'], ['m1', '1 Monat'], ['m3', '3 Monate'], ['ytd', 'Jahr bisher'], ['y1', '1 Jahr'], ['y3', '3 Jahre'], ['y5', '5 Jahre']];
 
 // ---------- Zustand
 const KEY = 'aktien-app', uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const FILTER = { land: '', sec: '', min: '', pe: '', dy: '', gr: '', lev: '' };
-const START = { v: 2, lists: [{ n: 'Favoriten', s: ['SAP.DE', 'ALV.DE', 'AAPL', 'MSFT', 'NVDA', 'EUNL.DE', 'GC=F', 'BTC-EUR'] }], li: 0, cmp: [], puls: ['^GDAXI', '^STOXX50E', '^GSPC', '^NDX', 'GC=F', 'BZ=F', 'EURUSD=X', 'BTC-EUR'], cr: '1J', cd: true, w: {}, type: 'candle', itv: 'A', tip: false, range: '1J', log: false, ind: { sma50: 1, sma200: 1, vol: 1 }, draw: {}, val: {}, note: {}, f: FILTER, sort: {}, pos: [], al: [], rec: [], theme: '', live: true, mp: 'd', plan: { s: 'EUNL.DE', rate: 100, once: 0, y: 5 }, zz: { start: 1000, rate: 100, r: 6, y: 20 }, pg: { depot: 10000, risk: 1, kauf: 100, stop: 90 }, wr: { v: 100, a: 'EUR', b: 'USD' } };
+const START = { v: 2, lists: [{ n: 'Favoriten', s: ['SAP.DE', 'ALV.DE', 'AAPL', 'MSFT', 'NVDA', 'EUNL.DE', 'GC=F', 'BTC-EUR'] }], li: 0, cmp: [], puls: ['^GDAXI', '^STOXX50E', '^GSPC', '^NDX', 'GC=F', 'BZ=F', 'EURUSD=X', 'BTC-EUR'], cr: '1J', cd: true, w: {}, type: 'candle', itv: 'A', tip: false, ev: true, range: '1J', log: false, ind: { sma50: 1, sma200: 1, vol: 1 }, draw: {}, val: {}, note: {}, f: FILTER, sort: {}, pos: [], al: [], rec: [], theme: '', live: true, bak: '', bakN: 0, mp: 'd', plan: { s: 'EUNL.DE', rate: 100, once: 0, y: 5 }, zz: { start: 1000, rate: 100, r: 6, y: 20 }, pg: { depot: 10000, risk: 1, kauf: 100, stop: 90 }, wr: { v: 100, a: 'EUR', b: 'USD' } };
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o), DAY = /^\d{4}-\d\d-\d\d$/;
 // Gespeicherten oder importierten Stand übernehmen, auch aus Version 1. Jedes Feld wird geprüft, denn eine Sicherung kann beschädigt oder fremd sein.
@@ -41,10 +43,11 @@ function adopt(o) {
   const s = structuredClone(START); if (!isObj(o)) return s; const point = p => Array.isArray(p) && DAY.test(p[0]) && ok(p[1]);
   s.lists = (Array.isArray(o.lists) ? o.lists : Array.isArray(o.watch) ? [{ n: 'Favoriten', s: o.watch }] : s.lists).filter(isObj).map(l => ({ n: str(l.n, 30) || 'Liste', s: syms(l.s) })); if (!s.lists.length) s.lists = structuredClone(START.lists);
   s.li = clamp(o.li | 0, 0, s.lists.length - 1); s.cmp = syms(o.cmp, 6); s.rec = syms(o.rec, 12); s.puls = Array.isArray(o.puls) ? syms(o.puls, 12) : s.puls;
-  s.cr = one(o.cr, ['3M', '6M', 'YTD', '1J', '3J', '5J'], s.cr); s.range = one(o.range, ['1M', '3M', '6M', 'YTD', '1J', '3J', '5J'], s.range); s.type = one(o.type, ['candle', 'bar', 'line', 'area'], s.type); s.itv = one(o.itv, ['A', 'D', 'W', 'M'], s.itv); s.mp = one(o.mp, ['d', 'w1', 'm1', 'ytd', 'y1'], s.mp); s.theme = one(o.theme, ['', 'light', 'dark'], '');
-  for (const k of ['cd', 'log', 'live', 'tip']) if (typeof o[k] === 'boolean') s[k] = o[k];
+  s.cr = one(o.cr, ['3M', '6M', 'YTD', '1J', '3J', '5J'], s.cr); s.range = one(o.range, ['1M', '3M', '6M', 'YTD', '1J', '3J', '5J', '10J', 'Max'], s.range); s.type = one(o.type, ['candle', 'bar', 'line', 'area'], s.type); s.itv = one(o.itv, ['A', 'D', 'W', 'M'], s.itv); s.mp = one(o.mp, ['d', 'w1', 'm1', 'ytd', 'y1'], s.mp); s.theme = one(o.theme, ['', 'light', 'dark'], '');
+  for (const k of ['cd', 'log', 'live', 'tip', 'ev']) if (typeof o[k] === 'boolean') s[k] = o[k];
+  s.bak = DAY.test(o.bak) ? o.bak : '';
   s.w = map(o.w, (v, k) => C.CATS.some(c => c.k === k) && ok(v) ? clamp(v, 0, 50) : undefined); if (isObj(o.ind)) s.ind = map(o.ind, v => v ? 1 : 0);
-  s.draw = map(o.draw, v => Array.isArray(v) ? v.filter(d => isObj(d) && (d.k === 'level' ? ok(d.p) : (d.k === 'trend' || d.k === 'fib') && point(d.a) && point(d.b))).slice(0, 60) : undefined);
+  s.draw = map(o.draw, v => Array.isArray(v) ? v.filter(d => isObj(d) && (d.k === 'level' ? ok(d.p) : (d.k === 'trend' || d.k === 'fib') && point(d.a) && point(d.b))).slice(-60) : undefined);
   s.val = map(o.val, v => isObj(v) ? { base: v.base === 'eps' ? 'eps' : 'fcf', ...map(v, (q, k) => ['fcf', 'eps', 'g', 'r', 'tg', 'pe'].includes(k) && ok(q) ? q : undefined) } : undefined);
   s.note = map(o.note, v => isObj(v) ? { r: clamp(v.r | 0, 0, 5), t: str(v.t, 20000), d: DAY.test(v.d) ? v.d : '' } : undefined);
   if (o.v && isObj(o.f)) { s.f = map({ ...FILTER, ...o.f }, v => typeof v === 'string' ? str(v) : ok(v) ? v : ''); s.sort = map(o.sort, (v, k) => k === 'wl' ? str(v) || undefined : Array.isArray(v) && typeof v[0] === 'string' && (v[1] === 1 || v[1] === -1) ? [v[0], v[1]] : undefined); }
@@ -70,6 +73,11 @@ function rows(s) {
 }
 function addOwn(s, o) { const r = o.rows.map(([t, op, h, l, c, a, v]) => ({ t, o: op, h, l, c, a, v })); PR.set(s, Promise.resolve(r)); const x = { k: 'csv', s, n: o.n, cur: '', sec: 'Import', land: '', p: C.summary(r) }; ALL = ALL.filter(q => q.s !== s).concat(x); BY.set(s, x); }
 function rescore() { ALL.forEach(x => { x.sc = C.score(x, S.w); }); for (const k in K) MED[k] = C.median(ALL.filter(x => x.k === 'aktie').map(x => x.sc.m[k])); }
+// Wochenkurse seit Börsenstart, nur für den weiten Blick zurück. Fehlen sie, reicht der Chart eben nur fünf Jahre.
+const WK = new Map();
+function weeks(s) { if (!WK.has(s)) WK.set(s, s.startsWith('CSV:') ? Promise.resolve([]) : Daten.text('data/w/' + encodeURIComponent(file(s)) + '.csv').then(t => C.readPrices(t).filter(r => r.c > 0).map(r => ({ ...r, v: 0 }))).catch(() => { WK.delete(s); return []; })); return WK.get(s); }
+// Wochenkurse vor dem ersten Tageskurs, damit beide Reihen lückenlos aneinander passen
+const before = (w, d) => { const m = C.resample(d.slice(0, 1), 'W')[0].t, k = new Date(Date.parse(m) - ((new Date(m).getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); return w.filter(r => r.t < k); };
 const isStock = x => x.k === 'aktie', price = x => x.live ? x.live.v : x.p.last, dch = x => x.live ? x.live.c : ok(x.p.prev) && x.p.prev ? x.p.last / x.p.prev - 1 : null;
 const per = (x, k) => k === 'd' ? dch(x) : x.p[k] ?? null;
 // Bei Renditen zählt der Abstand in Prozentpunkten, nicht die relative Änderung.
@@ -87,7 +95,8 @@ function spark(a, w = 64, h = 28) { if (!a || a.length < 2) return ''; const lo 
 // Listenzeile für jeden Wert, überall gleich. extra: eigene rechte Spalte.
 const row = (x, extra, tail = '') => `<div class="r"><a href="${href(x.s)}"><span class="nm"><b>${esc(x.n)}</b><small>${esc(x.s)}${x.live ? ' · live' : fresh(x) ? '' : ' · ' + day(x.p.date)}</small></span><span class="sp ${slope(x.p.spark)}">${spark(x.p.spark)}</span><span class="v">${extra ?? `${pspan(x)}<small>${dspan(x)}</small>`}</span></a>${tail}</div>`;
 const seg = (id, items, cur, act = 'seg') => `<div class="g" id="${id}" role="group">${items.map(([v, n]) => `<button data-act="${act}" data-v="${esc(v)}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
-const kv = a => `<dl class="kv">${a.filter(Boolean).map(([k, v, t]) => `<div${t ? ` title="${esc(t)}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const info = (n, t) => `<button type="button" class="inf" data-act="info" data-t="${esc(t)}">${n}</button>`; // Kennzahl zum Antippen, Erklärung im Blatt
+const kv = a => `<dl class="kv">${a.filter(Boolean).map(([k, v, t]) => `<div><dt>${t ? info(k, t) : k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const bars = (a, f, max = Math.max(...a.map(i => Math.abs(i.v)), 1e-9)) => `<div class="bars">${a.map(i => `<div><span>${i.h ? `<a href="${i.h}">${esc(i.n)}</a>` : esc(i.n)}</span><div class="m"><i class="${i.v < 0 ? 'neg' : ''}" style="width:${Math.abs(i.v) / max * 100}%${i.c ? `;background:${i.c}` : ''}"></i></div><b>${f(i.v)}</b></div>`).join('')}</div>`;
 const sec = (t, body, link) => `<section><div class="sth"><h2>${t}</h2>${link || ''}</div>${body}</section>`;
 const empty = (t, b) => `<div class="empty"><p>${t}</p>${b || ''}</div>`;
@@ -99,6 +108,11 @@ let tt = 0;
 function toast(t, undo, label = 'Rückgängig') { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${undo ? `<button>${label}</button>` : ''}`; if (undo && label === 'Rückgängig') e.dataset.undo = 1; else delete e.dataset.undo; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => { e.hidden = true; }, undo ? 6000 : 3500); if (undo) e.querySelector('button').onclick = () => { e.hidden = true; undo(); }; }
 function sheet(title, html, bind) { $('#sheet-t').textContent = title; $('#sheet-b').innerHTML = html; $('#sheet-b').onchange = $('#sheet-b').onclick = null; const d = $('#sheet'); if (!d.open) d.showModal(); $('#toast').hidden = true; bind?.($('#sheet-b')); }
 const shut = () => $('#sheet').close();
+{ // Blatt am Kopf nach unten wischen schließt es
+  const d = $('#sheet'), h = d.querySelector('.sh'); let y0 = null, dy = 0; const end = () => { if (y0 === null) return; y0 = null; d.style.transition = 'transform .18s'; d.style.transform = ''; if (dy > 90) shut(); setTimeout(() => { d.style.transition = ''; }, 200); };
+  h.addEventListener('touchstart', e => { if (e.touches.length === 1 && !e.target.closest('button')) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
+  h.addEventListener('touchmove', e => { if (y0 === null) return; e.preventDefault(); dy = Math.max(0, e.touches[0].clientY - y0); d.style.transform = `translateY(${dy}px)`; }, { passive: false }); h.addEventListener('touchend', end); h.addEventListener('touchcancel', end);
+}
 $('#sheet-x').onclick = shut; $('#sheet').onclick = e => { if (e.target === $('#sheet')) shut(); };
 
 // ---------- Farben und Charts
@@ -107,7 +121,7 @@ const css = v => { probe.style.color = `var(--${v})`; return getComputedStyle(pr
 let cleanup = [];
 function lwc(el, o = {}, fmt = n2) {
   const c = LC.createChart(el, { autoSize: true, layout: { background: { color: css('bg') }, textColor: css('mute'), fontFamily: 'Inter, system-ui, sans-serif', fontSize: 12, attributionLogo: true, panes: { separatorColor: css('line') } }, grid: { vertLines: { visible: false }, horzLines: { color: css('line') } }, rightPriceScale: { borderColor: css('line') }, timeScale: { borderColor: css('line'), rightOffset: 3, minBarSpacing: .1 }, crosshair: { mode: 0 }, localization: { priceFormatter: fmt, locale: 'de-DE', dateFormat: 'dd.MM.yyyy' }, ...o });
-  cleanup.push(() => c.remove()); return c;
+  const f = () => c.remove(); f.c = c; cleanup.push(f); return c;
 }
 // Einfacher Linienchart mit Ablesewert über dem Chart. lines: [{n, c, d:[{t,v}], area}]
 function lineChart(el, lines, fmt, { legend } = {}) {
@@ -178,6 +192,7 @@ function pickSheet(title, f, done) {
   });
 }
 const ACT = {
+  info: b => { const k = Object.keys(K).find(q => K[q][3] === b.dataset.t), m = k && at.x && isStock(at.x) ? at.x.sc.m[k] : null; sheet(b.textContent, `<p class="lead">${esc(b.dataset.t)}.</p>${WHY[k] ? `<p>${WHY[k]}</p>` : ''}${ok(m) && ok(MED[k]) ? `<div class="res"><div><span>${esc(at.x.n)}</span><b>${K[k][1](m)}</b></div><div><span>Mitte aller Aktien in der App</span><b>${K[k][1](MED[k])}</b></div></div><p class="note">Für die Note zählt hier ${K[k][2] > 0 ? 'ein höherer' : 'ein niedrigerer'} Wert als besser. Innerhalb einer Branche ist der Vergleich am aussagekräftigsten.</p>` : ''}`); },
   star: b => toggleStar(b.dataset.s), cmp: b => toggleCmp(b.dataset.s), alarm: b => alertSheet(b.dataset.s), reload: () => render(true),
   pos: b => posSheet(b.dataset.s), delal: b => { const o = S.al; S.al = o.filter(a => a.id !== b.dataset.id); save(); render(true); toast('Alarm gelöscht', () => { S.al = o; save(); render(true); }); }
 };
@@ -197,7 +212,7 @@ const hideHits = () => { $('#hits').hidden = true; $('#q').setAttribute('aria-ex
 $('#q').oninput = () => { hi = 0; drawHits(); }; $('#q').onfocus = () => { hi = 0; if (ALL.length) drawHits(); }; $('#q').onblur = () => setTimeout(hideHits, 180);
 $('#q').onkeydown = e => { if (e.key === 'ArrowDown') { hi++; drawHits(); e.preventDefault(); } else if (e.key === 'ArrowUp') { hi--; drawHits(); e.preventDefault(); } else if (e.key === 'Escape') { $('#q').blur(); hideHits(); } else if (e.key === 'Enter' && found[hi]) pick(found[hi].s); };
 $('#hits').onmousedown = e => e.preventDefault(); $('#hits').onclick = e => { const d = e.target.closest('[data-s]'); if (d) pick(d.dataset.s); };
-document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('#sheet').open) { e.preventDefault(); $('#q').focus(); } });
+document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('#sheet').open && !$('#cv')) { e.preventDefault(); $('#q').focus(); } });
 
 // ---------- Live-Kurse für Krypto (CoinGecko), ohne Neuzeichnen der Seite
 const GECKO = { 'BTC-EUR': 'bitcoin', 'ETH-EUR': 'ethereum', 'XRP-EUR': 'ripple', 'BNB-EUR': 'binancecoin', 'SOL-EUR': 'solana', 'DOGE-EUR': 'dogecoin', 'ADA-EUR': 'cardano', 'TRX-EUR': 'tron', 'AVAX-EUR': 'avalanche-2', 'LINK-EUR': 'chainlink', 'DOT-EUR': 'polkadot', 'LTC-EUR': 'litecoin', 'BCH-EUR': 'bitcoin-cash', 'XLM-EUR': 'stellar' };
@@ -209,5 +224,6 @@ async function live() {
     for (const [s, id] of Object.entries(GECKO)) { const x = BY.get(s), v = j[id]?.eur, c = j[id]?.eur_24h_change; if (!x || !(v > 0)) continue; x.live = { v, c: ok(c) ? c / 100 : null }; }
     if (!$('#sheet').open && !typing() && (at.tab === 'start' || at.tab === 'depot' && at.sub !== 'risiko')) render(true);
     else { $$('[data-px]').forEach(e => { const x = BY.get(e.dataset.px); if (x?.live) e.textContent = px(price(x), x); }); $$('[data-ch]').forEach(e => { const x = BY.get(e.dataset.ch); if (x?.live) { e.textContent = dtext(x); e.className = col(dch(x)); } }); tabs(); }
+    WERT.live?.();
   } catch { if (Date.now() - stamp > 6e5 && ALL.some(x => x.live)) { ALL.forEach(x => { delete x.live; }); if (!$('#sheet').open && !typing()) render(true); } } // nach zehn Minuten ohne Antwort gilt wieder der Schlusskurs
 }

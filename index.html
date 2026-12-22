@@ -33,7 +33,7 @@
 <div id="toast" role="status" hidden></div>
 <script src="lightweight-charts.js"></script>
 <script src="calc.js"></script>
-<script>navigator.serviceWorker?.register('sw.js').catch(() => {});</script>
+<script>if (navigator.serviceWorker) { const had = navigator.serviceWorker.controller, t = Date.now(); navigator.serviceWorker.register('sw.js').catch(() => {}); let once = 0; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once++ && Date.now() - t < 15000 && !document.querySelector('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) location.reload(); }); }</script>
 <script src="daten.js"></script>
 <script src="kern.js"></script>
 <script src="start.js"></script>
